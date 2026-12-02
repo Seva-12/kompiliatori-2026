@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Bahchi.Lexer/Bahchi.Lexer.csproj" />
     <Project Path="src/Bahchi/Bahchi.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Bahchi.Lexer.UnitTests/Bahchi.Lexer.UnitTests.csproj" />
     <Project Path="tests/Bahchi.UnitTests/Bahchi.UnitTests.csproj" />
   </Folder>
 </Solution>

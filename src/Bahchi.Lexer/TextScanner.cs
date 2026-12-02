@@ -1,0 +1,38 @@
+namespace Bahchi.Lexer;
+
+/// <summary>
+///  Сканирует исходный код в виде строки, предоставляя три операции: Peek(N), Advance() и IsEnd().
+/// </summary>
+public class TextScanner(string input)
+{
+    private readonly string _input = input;
+    private int _position;
+
+    /// <summary>
+    ///  Читает на N символов вперёд текущей позиции (по умолчанию N=0).
+    /// </summary>
+    public char Peek(int n = 0)
+    {
+        int position = _position + n;
+        return position < 0 || position >= _input.Length ? '\0' : _input[position];
+    }
+
+    /// <summary>
+    ///  Сдвигает текущую позицию на один символ.
+    /// </summary>
+    public void Advance()
+    {
+        if (!IsEnd())
+        {
+            _position++;
+        }
+    }
+
+    /// <summary>
+    /// Проверяет, достигли ли мы конца входных данных.
+    /// </summary>
+    public bool IsEnd()
+    {
+        return _position >= _input.Length;
+    }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "bahchi-language-support",
+  "displayName": "Bahchi Language Support",
+  "description": "Подсветка синтаксиса для языка программирования Bahchi",
+  "version": "0.1.0",
+  "publisher": "bahchi",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "bahchi",
+        "aliases": [
+          "Bahchi",
+          "bahchi"
+        ],
+        "extensions": [
+          ".bahchi",
+          ".bh"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "bahchi",
+        "scopeName": "source.bahchi",
+        "path": "./bahchi.tmLanguage.json"
+      }
+    ]
+  }
+}
