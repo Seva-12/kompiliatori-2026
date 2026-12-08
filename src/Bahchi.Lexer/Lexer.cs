@@ -240,7 +240,7 @@ public class Lexer
 
     private void SkipWhiteSpaces()
     {
-        while (char.IsWhiteSpace(_scanner.Peek()))
+        while (_scanner.Peek() is ' ' or '\t' or '\r' or '\n')
         {
             _scanner.Advance();
         }

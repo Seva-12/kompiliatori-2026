@@ -61,6 +61,76 @@ public class LexerTests
                     new Token(TokenType.RightBrace),
                 ]
             },
+            {
+                "double", [
+                    new Token(TokenType.Double),
+                ]
+            },
+            {
+                "bool", [
+                    new Token(TokenType.Bool),
+                ]
+            },
+            {
+                "void", [
+                    new Token(TokenType.Void),
+                ]
+            },
+            {
+                "string", [
+                    new Token(TokenType.String),
+                ]
+            },
+            {
+                "struct", [
+                    new Token(TokenType.Struct),
+                ]
+            },
+            {
+                "array", [
+                    new Token(TokenType.Array),
+                ]
+            },
+            {
+                "print", [
+                    new Token(TokenType.Print),
+                ]
+            },
+            {
+                "read", [
+                    new Token(TokenType.Read),
+                ]
+            },
+            {
+                "true", [
+                    new Token(TokenType.True),
+                ]
+            },
+            {
+                "false", [
+                    new Token(TokenType.False),
+                ]
+            },
+            {
+                "while", [
+                    new Token(TokenType.While),
+                ]
+            },
+            {
+                "_ _temp1 _9", [
+                    new Token(TokenType.Identifier, "_"),
+                    new Token(TokenType.Identifier, "_temp1"),
+                    new Token(TokenType.Identifier, "_9"),
+                ]
+            },
+            {
+                "Int INT Array TRUE", [
+                    new Token(TokenType.Identifier, "Int"),
+                    new Token(TokenType.Identifier, "INT"),
+                    new Token(TokenType.Identifier, "Array"),
+                    new Token(TokenType.Identifier, "TRUE"),
+                ]
+            },
         };
     }
 
@@ -100,6 +170,11 @@ public class LexerTests
                 """,
                 [
                     new Token(TokenType.StringLiteral, "\n\t\"\\"),
+                ]
+            },
+            {
+                "2147483647", [
+                    new Token(TokenType.IntLiteral, int.MaxValue),
                 ]
             },
         };
@@ -210,43 +285,74 @@ public class LexerTests
                     new Token(TokenType.Identifier, "flag"),
                 ]
             },
+            {
+                ",", [
+                    new Token(TokenType.Comma),
+                ]
+            },
         };
     }
 
     public static TheoryData<string, List<Token>> GetTokenizeErrorsData()
     {
         return new TheoryData<string, List<Token>>
-    {
         {
-            "012",
-            [
-                new Token(TokenType.Error, "012"),
-            ]
-        },
-        {
-            "& | @", [
-                new Token(TokenType.Error, "&"),
-                new Token(TokenType.Error, "|"),
-                new Token(TokenType.Error, "@"),
-            ]
-        },
-        {
-            "\"abc", [
-                new Token(TokenType.Error, "abc"),
-            ]
-        },
-        {
-            "\"\\q\"", [
-                new Token(TokenType.Error, "\\q"),
-            ]
-        },
-        {
-            "\"abc\n\"", [
-                new Token(TokenType.Error, "abc"),
-                new Token(TokenType.Error, ""),
-            ]
-        },
-    };
+            {
+                "012",
+                [
+                    new Token(TokenType.Error, "012"),
+                ]
+            },
+            {
+                "& | @", [
+                    new Token(TokenType.Error, "&"),
+                    new Token(TokenType.Error, "|"),
+                    new Token(TokenType.Error, "@"),
+                ]
+            },
+            {
+                "\"abc", [
+                    new Token(TokenType.Error, "abc"),
+                ]
+            },
+            {
+                "\"\\q\"", [
+                    new Token(TokenType.Error, "\\q"),
+                ]
+            },
+            {
+                "\"abc\n\"", [
+                    new Token(TokenType.Error, "abc"),
+                    new Token(TokenType.Error, ""),
+                ]
+            },
+            {
+                "2147483648", [
+                    new Token(TokenType.Error, "2147483648"),
+                ]
+            },
+            {
+                "x\vy", [
+                    new Token(TokenType.Identifier, "x"),
+                    new Token(TokenType.Error, "\v"),
+                    new Token(TokenType.Identifier, "y"),
+                ]
+            },
+            {
+                "x\fy", [
+                    new Token(TokenType.Identifier, "x"),
+                    new Token(TokenType.Error, "\f"),
+                    new Token(TokenType.Identifier, "y"),
+                ]
+            },
+            {
+                "x\u00A0y", [
+                    new Token(TokenType.Identifier, "x"),
+                    new Token(TokenType.Error, "\u00A0"),
+                    new Token(TokenType.Identifier, "y"),
+                ]
+            },
+        };
     }
 
     [Fact]

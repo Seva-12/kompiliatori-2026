@@ -21,6 +21,7 @@ x86/
 # Tests Code Coverage
 tests/coverage/
 tests/coverage-report/
+TestResults/
 
 # Sandbox directory
 sandbox/
