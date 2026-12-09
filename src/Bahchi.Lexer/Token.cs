@@ -27,12 +27,6 @@ public class Token
         Value = new TokenValue(value);
     }
 
-    public Token(TokenType type, bool value)
-    {
-        Type = type;
-        Value = new TokenValue(value);
-    }
-
     public TokenType Type { get; }
 
     public TokenValue? Value { get; }
