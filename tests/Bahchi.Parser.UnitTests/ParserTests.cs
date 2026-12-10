@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using ProgramParser = Bahchi.Parser.Parser;
 
 namespace Bahchi.Parser.UnitTests;
@@ -115,6 +117,9 @@ public class ParserTests
             { "void main() { print(read() - read()); }", "10\n3", "7" },
             { "void main() { print(read()); }", "-2147483648", "-2147483648" },
             { "void main() { print(max(read(), read() + 10)); }", "100\n1", "100" },
+            { "void main() { print(read()); }", "0042", "42" },
+            { "void main() { print(read()); }", " 42 ", "42" },
+            { "void main() { print(read()); }", "\t\v42\f", "42" },
         };
     }
 
@@ -127,6 +132,8 @@ public class ParserTests
             "\n",
             "2147483648",
             "1.5",
+            "42\0",
+            "4 2",
         };
     }
 
@@ -203,5 +210,18 @@ public class ParserTests
         Exception? exception = Record.Exception(parser.ParseProgram);
 
         Assert.IsType<InvalidOperationException>(exception);
+    }
+
+    [Fact]
+    public void ParseProgramPrintsIntegerRegardlessOfCulture()
+    {
+        NumberFormatInfo numberFormat = new()
+        {
+            NegativeSign = "\u2212",
+        };
+        using StringWriter writer = new(numberFormat);
+        ProgramParser parser = new("void main() { print(-42); }", TextReader.Null, writer);
+        parser.ParseProgram();
+        Assert.Equal("-42" + Environment.NewLine, writer.ToString());
     }
 }

@@ -130,7 +130,7 @@ public class Parser
         {
             int value = ParsePrintInstruction();
             Expect(TokenType.Semicolon);
-            _output.WriteLine(value);
+            _output.WriteLine(value.ToString(CultureInfo.InvariantCulture));
             return;
         }
 
@@ -159,49 +159,49 @@ public class Parser
 
     private int ParseTerm()
     {
-        int leftOpr = ParseUnaryExpression();
+        int leftOperand = ParseUnaryExpression();
         while (_currentToken.Type is TokenType.Star or TokenType.Slash or TokenType.Percent)
         {
             TokenType operation = _currentToken.Type;
             Advance();
-            int rightOpr = ParseUnaryExpression();
+            int rightOperand = ParseUnaryExpression();
             switch (operation)
             {
                 case TokenType.Star:
-                    leftOpr = checked(leftOpr * rightOpr);
+                    leftOperand = checked(leftOperand * rightOperand);
                     break;
                 case TokenType.Slash:
-                    leftOpr = checked(leftOpr / rightOpr);
+                    leftOperand = checked(leftOperand / rightOperand);
                     break;
                 case TokenType.Percent:
-                    leftOpr = checked(leftOpr % rightOpr);
+                    leftOperand = checked(leftOperand % rightOperand);
                     break;
             }
         }
 
-        return leftOpr;
+        return leftOperand;
     }
 
     private int ParseExpression()
     {
-        int leftOpr = ParseTerm();
+        int leftOperand = ParseTerm();
         while (_currentToken.Type is TokenType.Plus or TokenType.Minus)
         {
             TokenType operation = _currentToken.Type;
             Advance();
-            int rightOpr = ParseTerm();
+            int rightOperand = ParseTerm();
             switch (operation)
             {
                 case TokenType.Plus:
-                    leftOpr = checked(leftOpr + rightOpr);
+                    leftOperand = checked(leftOperand + rightOperand);
                     break;
                 case TokenType.Minus:
-                    leftOpr = checked(leftOpr - rightOpr);
+                    leftOperand = checked(leftOperand - rightOperand);
                     break;
             }
         }
 
-        return leftOpr;
+        return leftOperand;
     }
 
     private int ParseAbsCall()
@@ -238,7 +238,7 @@ public class Parser
         Expect(TokenType.LeftParen);
         Expect(TokenType.RightParen);
         string? read = _input.ReadLine();
-        if (!int.TryParse(read, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
+        if (!int.TryParse(read, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) || read?.Contains('\0') == true)
         {
             throw new InvalidOperationException("Invalid integer input.");
         }

@@ -11,7 +11,7 @@ public static class Program
 
     public static int Run(string[] args, TextReader input, TextWriter output, TextWriter error)
     {
-        if (args.Length != 1)
+        if (args.Length != 1 || string.IsNullOrEmpty(args[0]))
         {
             error.WriteLine("Usage: Bahchi <source-file>");
             return 1;
