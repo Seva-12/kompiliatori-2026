@@ -1,0 +1,38 @@
+using ProgramParser = Bahchi.Parser.Parser;
+
+namespace Bahchi;
+
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        return Run(args, Console.In, Console.Out, Console.Error);
+    }
+
+    public static int Run(string[] args, TextReader input, TextWriter output, TextWriter error)
+    {
+        if (args.Length != 1)
+        {
+            error.WriteLine("Usage: Bahchi <source-file>");
+            return 1;
+        }
+
+        try
+        {
+            string code = File.ReadAllText(args[0]);
+            ProgramParser parser = new(code, input, output);
+            parser.ParseProgram();
+
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException
+        or FormatException
+        or ArithmeticException
+        or InvalidOperationException
+        or UnauthorizedAccessException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+}
