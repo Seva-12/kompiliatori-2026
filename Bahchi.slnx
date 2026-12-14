@@ -7,6 +7,7 @@
     <Project Path="src/Bahchi/Bahchi.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Bahchi.Execution.UnitTests/Bahchi.Execution.UnitTests.csproj" />
     <Project Path="tests/Bahchi.Lexer.UnitTests/Bahchi.Lexer.UnitTests.csproj" />
     <Project Path="tests/Bahchi.Parser.UnitTests/Bahchi.Parser.UnitTests.csproj" />
     <Project Path="tests/Bahchi.UnitTests/Bahchi.UnitTests.csproj" />
