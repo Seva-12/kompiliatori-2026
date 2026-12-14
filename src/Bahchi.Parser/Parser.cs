@@ -1,4 +1,4 @@
-using System.Globalization;
+using Bahchi.Ast;
 
 using Bahchi.Lexer;
 
@@ -9,25 +9,22 @@ namespace Bahchi.Parser;
 public class Parser
 {
     private readonly SourceLexer _lexer;
-    private readonly TextWriter _output;
-    private readonly TextReader _input;
     private Token _currentToken;
 
-    public Parser(string code, TextReader input, TextWriter output)
+    public Parser(string code)
     {
         _lexer = new SourceLexer(code);
         _currentToken = _lexer.ParseToken();
-        _output = output;
-        _input = input;
     }
 
-    public void ParseProgram()
+    public ProgramNode ParseProgram()
     {
-        ParseMainFunction();
+        MainFunction mainFunction = ParseMainFunction();
         Expect(TokenType.EndOfFile);
+        return new ProgramNode(mainFunction);
     }
 
-    private void ParseMainFunction()
+    private MainFunction ParseMainFunction()
     {
         Expect(TokenType.Void);
 
@@ -38,12 +35,12 @@ public class Parser
         }
 
         Advance();
-
         Expect(TokenType.LeftParen);
         Expect(TokenType.RightParen);
         Expect(TokenType.LeftBrace);
-        ParseInstructionList();
+        List<Statement> body = ParseInstructionList();
         Expect(TokenType.RightBrace);
+        return new MainFunction(body);
     }
 
     private void Advance()
@@ -62,19 +59,21 @@ public class Parser
         Advance();
     }
 
-    private int ParsePrimaryExpression()
+    private Expression ParsePrimaryExpression()
     {
         if (_currentToken.Type == TokenType.Read)
         {
             return ParseReadCall();
         }
 
-        if (_currentToken.Type == TokenType.Identifier && _currentToken.Value?.ToString() == "abs")
+        if (_currentToken.Type == TokenType.Identifier
+            && _currentToken.Value?.ToString() == "abs")
         {
             return ParseAbsCall();
         }
 
-        if (_currentToken.Type == TokenType.Identifier && (_currentToken.Value?.ToString() is "min" or "max"))
+        if (_currentToken.Type == TokenType.Identifier
+            && _currentToken.Value?.ToString() is "min" or "max")
         {
             return ParseMinMaxCall();
         }
@@ -82,9 +81,9 @@ public class Parser
         if (_currentToken.Type == TokenType.LeftParen)
         {
             Advance();
-            int number = ParseExpression();
+            Expression inner = ParseExpression();
             Expect(TokenType.RightParen);
-            return number;
+            return inner;
         }
 
         if (_currentToken.Type != TokenType.IntLiteral)
@@ -92,157 +91,130 @@ public class Parser
             throw new FormatException("Expected integer literal.");
         }
 
-        TokenValue? tokenValue = _currentToken.Value;
-
-        if (tokenValue == null)
-        {
-            throw new FormatException("Expected integer literal.");
-        }
+        TokenValue? tokenValue = _currentToken.Value
+            ?? throw new FormatException("Expected integer literal.");
 
         int value = tokenValue.ToInt();
-
         Advance();
-
-        return value;
+        return new IntLiteral(value);
     }
 
-    private int ParseUnaryExpression()
+    private Expression ParseUnaryExpression()
     {
         if (_currentToken.Type == TokenType.Plus)
         {
             Advance();
-            return ParseUnaryExpression();
+            return new UnaryExpression(UnaryOperator.Plus, ParseUnaryExpression());
         }
 
         if (_currentToken.Type == TokenType.Minus)
         {
             Advance();
-            int number = ParseUnaryExpression();
-            return checked(-number);
+            return new UnaryExpression(UnaryOperator.Minus, ParseUnaryExpression());
         }
 
         return ParsePrimaryExpression();
     }
 
-    private void ParseInstruction()
+    private Expression ParseTerm()
+    {
+        Expression left = ParseUnaryExpression();
+        while (_currentToken.Type is TokenType.Star or TokenType.Slash or TokenType.Percent)
+        {
+            BinaryOperator op = _currentToken.Type switch
+            {
+                TokenType.Star => BinaryOperator.Multiply,
+                TokenType.Slash => BinaryOperator.Divide,
+                TokenType.Percent => BinaryOperator.Modulo,
+                _ => throw new InvalidOperationException(),
+            };
+            Advance();
+            Expression right = ParseUnaryExpression();
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseExpression()
+    {
+        Expression left = ParseTerm();
+        while (_currentToken.Type is TokenType.Plus or TokenType.Minus)
+        {
+            BinaryOperator op = _currentToken.Type switch
+            {
+                TokenType.Plus => BinaryOperator.Add,
+                TokenType.Minus => BinaryOperator.Subtract,
+                _ => throw new InvalidOperationException(),
+            };
+            Advance();
+            Expression right = ParseTerm();
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private Statement ParseInstruction()
     {
         if (_currentToken.Type == TokenType.Print)
         {
-            int value = ParsePrintInstruction();
+            Expression value = ParsePrintInstruction();
             Expect(TokenType.Semicolon);
-            _output.WriteLine(value.ToString(CultureInfo.InvariantCulture));
-            return;
+            return new PrintStatement(value);
         }
 
-        ParseExpression();
-
+        Expression expression = ParseExpression();
         Expect(TokenType.Semicolon);
+        return new ExpressionStatement(expression);
     }
 
-    private void ParseInstructionList()
+    private List<Statement> ParseInstructionList()
     {
+        List<Statement> statements = [];
         while (_currentToken.Type != TokenType.RightBrace)
         {
-            ParseInstruction();
+            statements.Add(ParseInstruction());
         }
+
+        return statements;
     }
 
-    private int ParsePrintInstruction()
+    private Expression ParsePrintInstruction()
     {
         Expect(TokenType.Print);
         Expect(TokenType.LeftParen);
-        int value = ParseExpression();
+        Expression value = ParseExpression();
         Expect(TokenType.RightParen);
-
         return value;
     }
 
-    private int ParseTerm()
-    {
-        int leftOperand = ParseUnaryExpression();
-        while (_currentToken.Type is TokenType.Star or TokenType.Slash or TokenType.Percent)
-        {
-            TokenType operation = _currentToken.Type;
-            Advance();
-            int rightOperand = ParseUnaryExpression();
-            switch (operation)
-            {
-                case TokenType.Star:
-                    leftOperand = checked(leftOperand * rightOperand);
-                    break;
-                case TokenType.Slash:
-                    leftOperand = checked(leftOperand / rightOperand);
-                    break;
-                case TokenType.Percent:
-                    leftOperand = checked(leftOperand % rightOperand);
-                    break;
-            }
-        }
-
-        return leftOperand;
-    }
-
-    private int ParseExpression()
-    {
-        int leftOperand = ParseTerm();
-        while (_currentToken.Type is TokenType.Plus or TokenType.Minus)
-        {
-            TokenType operation = _currentToken.Type;
-            Advance();
-            int rightOperand = ParseTerm();
-            switch (operation)
-            {
-                case TokenType.Plus:
-                    leftOperand = checked(leftOperand + rightOperand);
-                    break;
-                case TokenType.Minus:
-                    leftOperand = checked(leftOperand - rightOperand);
-                    break;
-            }
-        }
-
-        return leftOperand;
-    }
-
-    private int ParseAbsCall()
+    private Expression ParseAbsCall()
     {
         Advance();
         Expect(TokenType.LeftParen);
-        int arg = ParseExpression();
+        Expression argument = ParseExpression();
         Expect(TokenType.RightParen);
-        return Math.Abs(arg);
+        return new AbsExpression(argument);
     }
 
-    private int ParseMinMaxCall()
+    private Expression ParseMinMaxCall()
     {
         string? functionName = _currentToken.Value?.ToString();
         Advance();
         Expect(TokenType.LeftParen);
-        int a = ParseExpression();
+        Expression left = ParseExpression();
         Expect(TokenType.Comma);
-        int b = ParseExpression();
+        Expression right = ParseExpression();
         Expect(TokenType.RightParen);
-        if (functionName == "min")
-        {
-            return Math.Min(a, b);
-        }
-        else
-        {
-            return Math.Max(a, b);
-        }
+        return new MinMaxExpression(left, right, isMin: functionName == "min");
     }
 
-    private int ParseReadCall()
+    private Expression ParseReadCall()
     {
         Expect(TokenType.Read);
         Expect(TokenType.LeftParen);
         Expect(TokenType.RightParen);
-        string? read = _input.ReadLine();
-        if (!int.TryParse(read, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) || read?.Contains('\0') == true)
-        {
-            throw new InvalidOperationException("Invalid integer input.");
-        }
-
-        return number;
+        return ReadExpression.Instance;
     }
 }

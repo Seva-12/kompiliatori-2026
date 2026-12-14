@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\Bahchi.Ast\Bahchi.Ast.csproj" />
+    <ProjectReference Include="..\Bahchi.Execution\Bahchi.Execution.csproj" />
     <ProjectReference Include="..\Bahchi.Parser\Bahchi.Parser.csproj" />
   </ItemGroup>
 

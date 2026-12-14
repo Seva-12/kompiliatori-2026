@@ -1,3 +1,6 @@
+using Bahchi.Ast;
+using Bahchi.Execution;
+
 using ProgramParser = Bahchi.Parser.Parser;
 
 namespace Bahchi;
@@ -20,8 +23,12 @@ public static class Program
         try
         {
             string code = File.ReadAllText(args[0]);
-            ProgramParser parser = new(code, input, output);
-            parser.ParseProgram();
+            ProgramParser parser = new(code);
+            ProgramNode program = parser.ParseProgram();
+
+            ConsoleEnvironment environment = new(input, output);
+            AstEvaluator evaluator = new(environment);
+            evaluator.Evaluate(program);
 
             return 0;
         }

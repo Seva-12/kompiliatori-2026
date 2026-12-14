@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Bahchi.Ast/Bahchi.Ast.csproj" />
+    <Project Path="src/Bahchi.Execution/Bahchi.Execution.csproj" />
     <Project Path="src/Bahchi.Lexer/Bahchi.Lexer.csproj" />
     <Project Path="src/Bahchi.Parser/Bahchi.Parser.csproj" />
     <Project Path="src/Bahchi/Bahchi.csproj" />
