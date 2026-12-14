@@ -52,6 +52,9 @@ public class ParserTests
             "void main() { -5; }",
             "void main() { +5; }",
             "void main() { --5; }",
+            "void main() { print(10 / 0); }",
+            "void main() { print(2147483647 + 1); }",
+            "void main() { print(read()); }",
         };
     }
 

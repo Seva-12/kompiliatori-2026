@@ -20,6 +20,12 @@ public class InterpreterTests
             { "void main() {}", "", "" },
             { "void main() { 2 + 3; 42; }", "", "" },
             { "void main() { print(1); 42; print(2); print(3); }", "", "1\n2\n3\n" },
+            { "void main() { print(-7 / 3); }", "", "-2\n" },
+            { "void main() { print(-7 % 3); }", "", "-1\n" },
+            { "void main() { print(24 / 3 * 2); }", "", "16\n" },
+            { "void main() { print(20 - 8 / 2); }", "", "16\n" },
+            { "void main() { print(---5); }", "", "-5\n" },
+            { "void main() { print(max(min(8, 3), abs(-5))); }", "", "5\n" },
         };
     }
 
@@ -36,6 +42,12 @@ public class InterpreterTests
             { "void main() { print(min(1)); }", "" },
             { "void main() { @; }", "" },
             { "void main() { print(read()); }", "" },
+            { "void main() { print(-2147483647 - 2); }", "" },
+            { "void main() { print((-2147483647 - 1) / -1); }", "" },
+            { "void main() { print(abs(-2147483647 - 1)); }", "" },
+            { "void main() { print(1); print(2 + ); }", "" },
+            { "void main() { print(1); @; }", "" },
+            { "void main() { print(1); } 42", "" },
         };
     }
 

@@ -142,10 +142,8 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void Stack_IsEmptyAfterEvaluation()
+    public void NestedExpressionProducesExpectedValue()
     {
-        // Проверяем, что каждый оператор корректно снимает свои операнды
-        // и возвращает результат — иначе стек «протекал» бы.
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
 
