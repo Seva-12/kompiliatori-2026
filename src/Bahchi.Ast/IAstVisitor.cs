@@ -1,8 +1,5 @@
 namespace Bahchi.Ast;
 
-/// <summary>
-/// Интерфейс посетителя узлов AST.
-/// </summary>
 public interface IAstVisitor
 {
     void Visit(ProgramNode node);
@@ -24,4 +21,10 @@ public interface IAstVisitor
     void Visit(AbsExpression node);
 
     void Visit(MinMaxExpression node);
+
+    void Visit(VariableExpression node);
+
+    void Visit(VariableDeclaration node);
+
+    void Visit(AssignmentStatement node);
 }

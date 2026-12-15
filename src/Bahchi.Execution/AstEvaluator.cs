@@ -2,12 +2,11 @@ using Bahchi.Ast;
 
 namespace Bahchi.Execution;
 
-/// <summary>
-/// Выполняет AST, вычисляя выражения стековым методом.
-/// </summary>
 public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 {
     private readonly Stack<int> _stack = new();
+
+    private readonly Dictionary<string, int> _variables = new(StringComparer.Ordinal);
 
     public void Evaluate(ProgramNode program) => program.Accept(this);
 
@@ -91,5 +90,43 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         int left = _stack.Pop();
 
         _stack.Push(node.IsMin ? Math.Min(left, right) : Math.Max(left, right));
+    }
+
+    public void Visit(VariableExpression node)
+    {
+        if (!_variables.TryGetValue(node.Name, out int value))
+        {
+            throw new InvalidOperationException($"Variable '{node.Name}' is not declared.");
+        }
+
+        _stack.Push(value);
+    }
+
+    public void Visit(VariableDeclaration node)
+    {
+        if (_variables.ContainsKey(node.Name))
+        {
+            throw new InvalidOperationException($"Variable '{node.Name}' is already declared.");
+        }
+
+        node.Initializer.Accept(this);
+
+        int value = _stack.Pop();
+
+        _variables.Add(node.Name, value);
+    }
+
+    public void Visit(AssignmentStatement node)
+    {
+        if (!_variables.ContainsKey(node.Name))
+        {
+            throw new InvalidOperationException($"Variable '{node.Name}' is not declared.");
+        }
+
+        node.Value.Accept(this);
+
+        int value = _stack.Pop();
+
+        _variables[node.Name] = value;
     }
 }

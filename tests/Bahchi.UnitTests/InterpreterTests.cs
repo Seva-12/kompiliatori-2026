@@ -26,6 +26,18 @@ public class InterpreterTests
             { "void main() { print(20 - 8 / 2); }", "", "16\n" },
             { "void main() { print(---5); }", "", "-5\n" },
             { "void main() { print(max(min(8, 3), abs(-5))); }", "", "5\n" },
+            { "void main() { int x = 5; print(x); }", "", "5\n" },
+            { "void main() { int x = 5; x = x + 3; print(x); }", "", "8\n" },
+            { "void main() { int x = 5; int y = x; x = 10; print(y); }", "", "5\n" },
+            { "void main() { int x = 5; int y = 0; y = x; x = 10; print(y); }", "", "5\n" },
+            { "void main() { int x = read(); print(x * 2); }", "21", "42\n" },
+            { "void main() { int x = 5; int X = 10; print(x); print(X); }", "", "5\n10\n" },
+            { "void main() { int x = 5; print(-x); }", "", "-5\n" },
+            { "void main() { int abs = 5; int min = 3; int max = 8; print(abs + min + max); }", "", "16\n" },
+            { "void main() { int x = 5; x + 3; }", "", "" },
+            { "void main() { int x = 2 + 3 * 4; print(x); }", "", "14\n" },
+            { "void main() { int x = 1; x = 2; x = 3; print(x); }", "", "3\n" },
+            { "void main() { int x = read(); int y = read(); print(x - y); }", "10\n3", "7\n" },
         };
     }
 
@@ -48,6 +60,14 @@ public class InterpreterTests
             { "void main() { print(1); print(2 + ); }", "" },
             { "void main() { print(1); @; }", "" },
             { "void main() { print(1); } 42", "" },
+            { "void main() { print(x); }", "" },
+            { "void main() { x = 10; }", "" },
+            { "void main() { int x = 5; int x = 10; }", "" },
+            { "void main() { int x = x + 1; }", "" },
+            { "void main() { int x = y; int y = 5; }", "" },
+            { "void main() { int x; }", "" },
+            { "void main() { int x = 2147483647 + 1; }", "" },
+            { "void main() { int x = 2147483647; x = x + 1; }", "" },
         };
     }
 

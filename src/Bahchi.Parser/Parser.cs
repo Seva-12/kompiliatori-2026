@@ -10,11 +10,13 @@ public class Parser
 {
     private readonly SourceLexer _lexer;
     private Token _currentToken;
+    private Token _nextToken;
 
     public Parser(string code)
     {
         _lexer = new SourceLexer(code);
         _currentToken = _lexer.ParseToken();
+        _nextToken = _lexer.ParseToken();
     }
 
     public ProgramNode ParseProgram()
@@ -45,7 +47,8 @@ public class Parser
 
     private void Advance()
     {
-        _currentToken = _lexer.ParseToken();
+        _currentToken = _nextToken;
+        _nextToken = _lexer.ParseToken();
     }
 
     private void Expect(TokenType expected)
@@ -67,13 +70,13 @@ public class Parser
         }
 
         if (_currentToken.Type == TokenType.Identifier
-            && _currentToken.Value?.ToString() == "abs")
+            && _currentToken.Value?.ToString() == "abs" && _nextToken.Type == TokenType.LeftParen)
         {
             return ParseAbsCall();
         }
 
         if (_currentToken.Type == TokenType.Identifier
-            && _currentToken.Value?.ToString() is "min" or "max")
+            && _currentToken.Value?.ToString() is "min" or "max" && _nextToken.Type == TokenType.LeftParen)
         {
             return ParseMinMaxCall();
         }
@@ -84,6 +87,13 @@ public class Parser
             Expression inner = ParseExpression();
             Expect(TokenType.RightParen);
             return inner;
+        }
+
+        if (_currentToken.Type == TokenType.Identifier)
+        {
+            string name = _currentToken.Value?.ToString() ?? throw new FormatException("Expected variable name.");
+            Advance();
+            return new VariableExpression(name);
         }
 
         if (_currentToken.Type != TokenType.IntLiteral)
@@ -155,13 +165,61 @@ public class Parser
         return left;
     }
 
+    private Statement ParseVariableDeclaration()
+    {
+        Expect(TokenType.Int);
+
+        if (_currentToken.Type != TokenType.Identifier)
+        {
+            throw new FormatException("Expected variable name.");
+        }
+
+        string name = _currentToken.Value?.ToString()
+            ?? throw new FormatException("Expected variable name.");
+
+        Advance();
+
+        Expect(TokenType.Assign);
+        Expression initializer = ParseExpression();
+        Expect(TokenType.Semicolon);
+        return new VariableDeclaration(name, initializer);
+    }
+
+    private Statement ParseAssignment()
+    {
+        if (_currentToken.Type != TokenType.Identifier)
+        {
+            throw new FormatException("Expected variable name.");
+        }
+
+        string name = _currentToken.Value?.ToString()
+            ?? throw new FormatException("Expected variable name.");
+
+        Advance();
+
+        Expect(TokenType.Assign);
+        Expression value = ParseExpression();
+        Expect(TokenType.Semicolon);
+        return new AssignmentStatement(name, value);
+    }
+
     private Statement ParseInstruction()
     {
+        if (_currentToken.Type == TokenType.Int)
+        {
+            return ParseVariableDeclaration();
+        }
+
         if (_currentToken.Type == TokenType.Print)
         {
             Expression value = ParsePrintInstruction();
             Expect(TokenType.Semicolon);
             return new PrintStatement(value);
+        }
+
+        if (_currentToken.Type == TokenType.Identifier && _nextToken.Type == TokenType.Assign)
+        {
+            return ParseAssignment();
         }
 
         Expression expression = ParseExpression();

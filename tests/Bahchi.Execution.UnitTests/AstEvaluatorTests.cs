@@ -30,6 +30,19 @@ public class AstEvaluatorTests
         };
     }
 
+    public static TheoryData<Expression, Type> ErrorCases()
+    {
+        return new TheoryData<Expression, Type>
+        {
+            { Binary(BinaryOperator.Divide, 10, 0), typeof(DivideByZeroException) },
+            { Binary(BinaryOperator.Modulo, 10, 0), typeof(DivideByZeroException) },
+            { Binary(BinaryOperator.Multiply, int.MaxValue, 2), typeof(OverflowException) },
+            { Binary(BinaryOperator.Add, int.MaxValue, 1), typeof(OverflowException) },
+            { new UnaryExpression(UnaryOperator.Minus, new IntLiteral(int.MinValue)), typeof(OverflowException) },
+            { new AbsExpression(new IntLiteral(int.MinValue)), typeof(OverflowException) },
+        };
+    }
+
     [Theory]
     [MemberData(nameof(ExpressionCases))]
     public void EvaluateExpression_ProducesExpectedValue(Expression expression, int expected)
@@ -114,19 +127,6 @@ public class AstEvaluatorTests
         Assert.Equal([7], env.Outputs);
     }
 
-    public static TheoryData<Expression, Type> ErrorCases()
-    {
-        return new TheoryData<Expression, Type>
-        {
-            { Binary(BinaryOperator.Divide, 10, 0), typeof(DivideByZeroException) },
-            { Binary(BinaryOperator.Modulo, 10, 0), typeof(DivideByZeroException) },
-            { Binary(BinaryOperator.Multiply, int.MaxValue, 2), typeof(OverflowException) },
-            { Binary(BinaryOperator.Add, int.MaxValue, 1), typeof(OverflowException) },
-            { new UnaryExpression(UnaryOperator.Minus, new IntLiteral(int.MinValue)), typeof(OverflowException) },
-            { new AbsExpression(new IntLiteral(int.MinValue)), typeof(OverflowException) },
-        };
-    }
-
     [Theory]
     [MemberData(nameof(ErrorCases))]
     public void EvaluateExpression_ThrowsOnError(Expression expression, Type expectedType)
@@ -157,6 +157,103 @@ public class AstEvaluatorTests
         evaluator.Evaluate(program);
 
         Assert.Equal([10], env.Outputs);
+    }
+
+    [Fact]
+    public void VariableDeclarationStoresValue()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("x", new IntLiteral(5)),
+            new PrintStatement(new VariableExpression("x")),
+        ]));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([5], env.Outputs);
+    }
+
+    [Fact]
+    public void AssignmentUpdatesVariableValue()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("x", new IntLiteral(5)),
+            new AssignmentStatement("x", Binary(BinaryOperator.Add, new VariableExpression("x"), new IntLiteral(3))),
+            new PrintStatement(new VariableExpression("x")),
+        ]));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([8], env.Outputs);
+    }
+
+    [Fact]
+    public void ReadUndeclaredVariableThrowsException()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = ProgramWithStatement(new PrintStatement(new VariableExpression("x")));
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
+
+        Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void VariableRedeclarationThrowsException()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("x", new IntLiteral(5)),
+            new VariableDeclaration("x", new IntLiteral(10)),
+        ]));
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
+
+        Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void AssignUndeclaredVariableThrowsException()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new AssignmentStatement("x", new IntLiteral(10)),
+        ]));
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
+
+        Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void SelfInitializationThrowsException()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("x", Binary(BinaryOperator.Add, new VariableExpression("x"), new IntLiteral(1))),
+        ]));
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
+
+        Assert.Empty(env.Outputs);
     }
 
     private static BinaryExpression Binary(BinaryOperator op, int left, int right)

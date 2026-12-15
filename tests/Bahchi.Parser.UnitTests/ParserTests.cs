@@ -37,6 +37,14 @@ public class ParserTests
             "void main() { print(\"min\"(1, 2)); }",
             "void main() { print(\"max\"(1, 2)); }",
             "void main() { print(); }",
+            "void main() { int = 5; }",
+            "void main() { int x; }",
+            "void main() { int x = ; }",
+            "void main() { int x = 5 }",
+            "void main() { int while = 5; }",
+            "void main() { x = ; }",
+            "void main() { x = 10 }",
+            "void main() { int x = 5; print(2 + (x = 10)); }",
         };
     }
 
@@ -55,6 +63,18 @@ public class ParserTests
             "void main() { print(10 / 0); }",
             "void main() { print(2147483647 + 1); }",
             "void main() { print(read()); }",
+            "void main() { int x = 5; }",
+            "void main() { int x = 2 + 3 * 4; }",
+            "void main() { int x = read(); }",
+            "void main() { int x = 5; int y = x + 3; }",
+            "void main() { int x = 5; x = x + 1; }",
+            "void main() { int x = 5; x + 2; }",
+            "void main() { int x = 5; print(x); }",
+            "void main() { int _value1 = 10; }",
+            "void main() { int x = 5; int X = 10; }",
+            "void main() { int abs = 5; print(abs); }",
+            "void main() { int min = 5; print(min); }",
+            "void main() { int max = 5; print(max); }",
         };
     }
 
@@ -87,8 +107,7 @@ public class ParserTests
 
         ProgramNode program = parser.ParseProgram();
 
-        PrintStatement print = Assert.IsType<PrintStatement>(
-            Assert.Single(program.MainFunction.Body));
+        PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
         BinaryExpression add = Assert.IsType<BinaryExpression>(print.Value);
         Assert.Equal(BinaryOperator.Add, add.Op);
         IntLiteral two = Assert.IsType<IntLiteral>(add.Left);
@@ -104,8 +123,7 @@ public class ParserTests
 
         ProgramNode program = parser.ParseProgram();
 
-        PrintStatement print = Assert.IsType<PrintStatement>(
-            Assert.Single(program.MainFunction.Body));
+        PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
         BinaryExpression multiply = Assert.IsType<BinaryExpression>(print.Value);
         Assert.Equal(BinaryOperator.Multiply, multiply.Op);
         Assert.IsType<BinaryExpression>(multiply.Left);
@@ -118,8 +136,7 @@ public class ParserTests
 
         ProgramNode program = parser.ParseProgram();
 
-        PrintStatement print = Assert.IsType<PrintStatement>(
-            Assert.Single(program.MainFunction.Body));
+        PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
         UnaryExpression outer = Assert.IsType<UnaryExpression>(print.Value);
         Assert.Equal(UnaryOperator.Minus, outer.Op);
         UnaryExpression inner = Assert.IsType<UnaryExpression>(outer.Operand);
@@ -136,13 +153,50 @@ public class ParserTests
 
         ProgramNode program = parser.ParseProgram();
 
-        PrintStatement print = Assert.IsType<PrintStatement>(
-            Assert.Single(program.MainFunction.Body));
+        PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
         MinMaxExpression min = Assert.IsType<MinMaxExpression>(print.Value);
         Assert.True(min.IsMin);
         Assert.IsType<AbsExpression>(min.Left);
         MinMaxExpression max = Assert.IsType<MinMaxExpression>(min.Right);
         Assert.False(max.IsMin);
         Assert.Same(ReadExpression.Instance, max.Left);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsVariableDeclarationAst()
+    {
+        ProgramParser parser = new("void main() { int x = 5; }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        VariableDeclaration declaration = Assert.IsType<VariableDeclaration>(Assert.Single(program.MainFunction.Body));
+        Assert.Equal("x", declaration.Name);
+        IntLiteral literal = Assert.IsType<IntLiteral>(declaration.Initializer);
+        Assert.Equal(5, literal.Value);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsVariableExpressionAst()
+    {
+        ProgramParser parser = new("void main() { print(x); }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
+        VariableExpression variable = Assert.IsType<VariableExpression>(print.Value);
+        Assert.Equal("x", variable.Name);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsAssignmentAst()
+    {
+        ProgramParser parser = new("void main() { x = 10; }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        AssignmentStatement assignment = Assert.IsType<AssignmentStatement>(Assert.Single(program.MainFunction.Body));
+        Assert.Equal("x", assignment.Name);
+        IntLiteral literal = Assert.IsType<IntLiteral>(assignment.Value);
+        Assert.Equal(10, literal.Value);
     }
 }

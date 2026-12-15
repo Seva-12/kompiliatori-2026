@@ -1,8 +1,5 @@
 namespace Bahchi.Ast;
 
-/// <summary>
-/// Целочисленный литерал.
-/// </summary>
 public sealed class IntLiteral : Expression
 {
     public IntLiteral(int value)
