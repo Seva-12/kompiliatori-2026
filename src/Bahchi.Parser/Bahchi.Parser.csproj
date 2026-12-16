@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Bahchi.Ast\Bahchi.Ast.csproj" /> 
+    <ProjectReference Include="..\Bahchi.Ast\Bahchi.Ast.csproj" />
     <ProjectReference Include="..\Bahchi.Lexer\Bahchi.Lexer.csproj" />
   </ItemGroup>
 

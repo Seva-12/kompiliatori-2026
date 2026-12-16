@@ -42,8 +42,20 @@ public class AstEvaluatorTests
             { Binary(BinaryOperator.Modulo, 10, 0), typeof(DivideByZeroException) },
             { Binary(BinaryOperator.Multiply, int.MaxValue, 2), typeof(OverflowException) },
             { Binary(BinaryOperator.Add, int.MaxValue, 1), typeof(OverflowException) },
+            { Binary(BinaryOperator.Divide, int.MinValue, -1), typeof(OverflowException) },
+            { Binary(BinaryOperator.Modulo, int.MinValue, -1), typeof(OverflowException) },
             { new UnaryExpression(UnaryOperator.Minus, new IntLiteral(int.MinValue)), typeof(OverflowException) },
             { new AbsExpression(new IntLiteral(int.MinValue)), typeof(OverflowException) },
+        };
+    }
+
+    public static TheoryData<bool, bool, bool> InvalidFunctionCallCases()
+    {
+        return new TheoryData<bool, bool, bool>
+        {
+            { true, false, false },
+            { false, true, false },
+            { false, false, true },
         };
     }
 
@@ -314,9 +326,7 @@ public class AstEvaluatorTests
     }
 
     [Theory]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(false, false, true)]
+    [MemberData(nameof(InvalidFunctionCallCases))]
     public void InvalidFunctionCallThrowsException(
         bool returnsValue,
         bool hasReturnValue,
@@ -343,6 +353,68 @@ public class AstEvaluatorTests
 
         Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
         Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void EvaluateDoesNotPreserveVariablesBetweenPrograms()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode first = ProgramWithStatement(
+            new VariableDeclaration("x", new IntLiteral(5)));
+
+        ProgramNode second = ProgramWithStatement(
+            new PrintStatement(new VariableExpression("x")));
+
+        evaluator.Evaluate(first);
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(second));
+        Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void EvaluateDoesNotPreserveFunctionsBetweenPrograms()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration function = new(
+            "f",
+            true,
+            [],
+            [new ReturnStatement(new IntLiteral(5))]);
+
+        ProgramNode first = new(new MainFunction([]), [function]);
+
+        ProgramNode second = ProgramWithStatement(
+            new PrintStatement(new FunctionCallExpression("f", [])));
+
+        evaluator.Evaluate(first);
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(second));
+        Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void EvaluateDoesNotPreserveReturnStateBetweenPrograms()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode first = ProgramWithStatement(new ReturnStatement(null));
+
+        ProgramNode second = new(new MainFunction(
+        [
+            new PrintStatement(new IntLiteral(1)),
+            new PrintStatement(new IntLiteral(2)),
+        ]));
+
+        evaluator.Evaluate(first);
+
+        evaluator.Evaluate(second);
+
+        Assert.Equal([1, 2], env.Outputs);
     }
 
     private static BinaryExpression Binary(BinaryOperator op, int left, int right)

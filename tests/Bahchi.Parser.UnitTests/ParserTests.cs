@@ -212,4 +212,35 @@ public class ParserTests
         IntLiteral literal = Assert.IsType<IntLiteral>(assignment.Value);
         Assert.Equal(10, literal.Value);
     }
+
+    [Fact]
+    public void ParseProgramBuildsFunctionDeclarationAndCallAst()
+    {
+        ProgramParser parser = new(
+            "int add(int a, int b) { return a + b; } void main() { print(add(2, 3)); }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration function = Assert.Single(program.Functions);
+        Assert.Equal("add", function.Name);
+        Assert.True(function.ReturnsValue);
+        Assert.Equal(["a", "b"], function.Parameters);
+
+        ReturnStatement statement = Assert.IsType<ReturnStatement>(
+            Assert.Single(function.Body));
+
+        BinaryExpression add = Assert.IsType<BinaryExpression>(statement.Value);
+        Assert.Equal(BinaryOperator.Add, add.Op);
+        Assert.Equal("a", Assert.IsType<VariableExpression>(add.Left).Name);
+        Assert.Equal("b", Assert.IsType<VariableExpression>(add.Right).Name);
+
+        PrintStatement print = Assert.IsType<PrintStatement>(
+            Assert.Single(program.MainFunction.Body));
+
+        FunctionCallExpression call = Assert.IsType<FunctionCallExpression>(print.Value);
+        Assert.Equal("add", call.Name);
+        Assert.Equal(2, call.Arguments.Count);
+        Assert.Equal(2, Assert.IsType<IntLiteral>(call.Arguments[0]).Value);
+        Assert.Equal(3, Assert.IsType<IntLiteral>(call.Arguments[1]).Value);
+    }
 }

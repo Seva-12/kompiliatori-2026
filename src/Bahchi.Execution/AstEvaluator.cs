@@ -16,7 +16,17 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
     private int? _returnValue;
 
-    public void Evaluate(ProgramNode program) => program.Accept(this);
+    public void Evaluate(ProgramNode program)
+    {
+        _stack.Clear();
+        _functions.Clear();
+        _activeFunctions.Clear();
+        _variables.Clear();
+        _returnRequested = false;
+        _returnValue = null;
+
+        program.Accept(this);
+    }
 
     public void Visit(ProgramNode node)
     {
@@ -34,7 +44,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         {
             statement.Accept(this);
 
-            if (_returnRequested == true)
+            if (_returnRequested)
             {
                 break;
             }
@@ -68,7 +78,6 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
     public void Visit(BinaryExpression node)
     {
-        // По спецификации операнды вычисляются слева направо.
         node.Left.Accept(this);
         node.Right.Accept(this);
 
@@ -109,7 +118,6 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
     {
         node.Argument.Accept(this);
 
-        // Math.Abs(int.MinValue) бросает OverflowException — соответствует спецификации.
         _stack.Push(Math.Abs(_stack.Pop()));
     }
 
@@ -185,7 +193,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
         if (node.Parameters.Distinct(StringComparer.Ordinal).Count() != node.Parameters.Count)
         {
-            throw new InvalidOperationException($"Duplicate parameter name.");
+            throw new InvalidOperationException($"Function '{node.Name}' has duplicate parameter names.");
         }
 
         _functions.Add(node.Name, node);
@@ -222,12 +230,12 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
         if (node.Arguments.Count != function.Parameters.Count)
         {
-            throw new InvalidOperationException($"Incorrect number of arguments.");
+            throw new InvalidOperationException($"Function '{node.Name}' expects {function.Parameters.Count} arguments, but got {node.Arguments.Count}.");
         }
 
         if (requiresValue && !function.ReturnsValue)
         {
-            throw new InvalidOperationException($"Void function cannot return a value to an expression.");
+            throw new InvalidOperationException("Void function cannot return a value to an expression.");
         }
 
         List<int> arguments = [];
@@ -242,10 +250,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
         for (int i = 0; i < function.Parameters.Count; ++i)
         {
-            if (!localVariables.TryAdd(function.Parameters[i], arguments[i]))
-            {
-                throw new InvalidOperationException($"Duplicate parameter name.");
-            }
+            localVariables.Add(function.Parameters[i], arguments[i]);
         }
 
         Dictionary<string, int> previousVariables = _variables;
@@ -254,7 +259,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
         if (!_activeFunctions.Add(node.Name))
         {
-            throw new InvalidOperationException($"Recursive calls are not supported.");
+            throw new InvalidOperationException("Recursive calls are not supported.");
         }
 
         _variables = localVariables;
@@ -266,19 +271,19 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
             foreach (Statement statement in function.Body)
             {
                 statement.Accept(this);
-                if (_returnRequested == true)
+                if (_returnRequested)
                 {
                     break;
                 }
             }
 
-            if (function.ReturnsValue == true && _returnValue == null)
+            if (function.ReturnsValue && _returnValue == null)
             {
-                throw new InvalidOperationException($"Function must return a value.");
+                throw new InvalidOperationException("Function must return a value.");
             }
-            else if (function.ReturnsValue == false && _returnValue != null)
+            else if (!function.ReturnsValue && _returnValue != null)
             {
-                throw new InvalidOperationException($"Void function cannot return a value.");
+                throw new InvalidOperationException("Void function cannot return a value.");
             }
 
             return _returnValue;

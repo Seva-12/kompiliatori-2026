@@ -57,6 +57,10 @@ public class InterpreterTests
             { "int f() { return 5; print(99); } void main() { print(f()); }", "", "5\n" },
             { "int f() { int x = 5; return x; } void main() { print(f()); print(f()); }", "", "5\n5\n" },
             { "void f() { return; print(99); } void main() { f(); print(1); }", "", "1\n" },
+            { "void main() { return; print(99); }", "", "" },
+            { "int f() { return 7; } void main() { int f = 2; print(f); print(f()); }", "", "2\n7\n" },
+            { "int f() { return g(); } int g() { return 5; } void main() { print(f()); }", "", "5\n" },
+            { "int p(int a) { print(a); return a; } void main() { print(max(p(1), p(2), p(3), p(4))); }", "", "1\n2\n3\n4\n4\n" },
         };
     }
 
@@ -103,6 +107,12 @@ public class InterpreterTests
             { "int f(int x, int x) { return x; } void main() {}", "" },
             { "void f() { f(); } void main() { f(); }", "" },
             { "void f() { g(); } void g() { f(); } void main() { f(); }", "" },
+            { "void main() { return 1; }", "" },
+            { "void main() { main(); }", "" },
+            { "int abs() { return 1; } void main() {}", "" },
+            { "int min() { return 1; } void main() {}", "" },
+            { "int max() { return 1; } void main() {}", "" },
+            { "void main() { print((-2147483647 - 1) % -1); }", "" },
         };
     }
 
