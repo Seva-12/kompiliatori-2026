@@ -1,5 +1,6 @@
 using Bahchi.Ast;
 using Bahchi.Execution;
+using Bahchi.Semantics;
 
 using ProgramParser = Bahchi.Parser.Parser;
 
@@ -25,12 +26,18 @@ public static class Program
             string code = File.ReadAllText(args[0]);
             ProgramParser parser = new(code);
             ProgramNode program = parser.ParseProgram();
+            SemanticAnalyzer.Analyze(program);
 
             ConsoleEnvironment environment = new(input, output);
             AstEvaluator evaluator = new(environment);
             evaluator.Evaluate(program);
 
             return 0;
+        }
+        catch (SemanticException exception)
+        {
+            error.WriteLine($"Semantic error: {exception.Message}");
+            return 1;
         }
         catch (Exception exception) when (exception is IOException
         or FormatException

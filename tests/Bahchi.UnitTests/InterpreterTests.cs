@@ -116,6 +116,27 @@ public class InterpreterTests
         };
     }
 
+    public static TheoryData<string> SemanticErrorCases()
+    {
+        return new TheoryData<string>
+        {
+            "void main() { print(1); print(x); }",
+            "void main() { print(1); x = 5; }",
+            "void main() { print(1); int x = 5; int x = 6; }",
+            "void main() { print(1); unknown(); }",
+            "int f(int x) { return x; } void main() { print(1); f(); }",
+            "int f() { return; } void main() {}",
+            "void f() { return 1; } void main() {}",
+            "int f() {} void main() {}",
+            "void f() { print(x); } void main() {}",
+            "void main() { print(1); return 1; }",
+            "void f() {} void main() { print(1); print(f()); }",
+            "void f() {} int g() { return f(); } void main() {}",
+            "int f(int x) { return x; } void g() {} void main() { f(g()); }",
+            "void main() { return; print(x); }",
+        };
+    }
+
     [Theory]
     [MemberData(nameof(ValidPrograms))]
     public void InterpreterExecutesProgram(string code, string input, string expected)
@@ -208,6 +229,30 @@ public class InterpreterTests
             Assert.Equal(1, exitCode);
             Assert.Equal("1" + Environment.NewLine, output.ToString());
             Assert.NotEmpty(error.ToString());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(SemanticErrorCases))]
+    public void InterpreterRejectsSemanticErrorsBeforeExecution(string code)
+    {
+        string path = Path.GetTempFileName();
+        using StringWriter output = new();
+        using StringWriter error = new();
+
+        try
+        {
+            File.WriteAllText(path, code);
+
+            int exitCode = Program.Run([path], TextReader.Null, output, error);
+
+            Assert.Equal(1, exitCode);
+            Assert.Empty(output.ToString());
+            Assert.StartsWith("Semantic error:", error.ToString());
         }
         finally
         {

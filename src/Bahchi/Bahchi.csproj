@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Bahchi.Ast\Bahchi.Ast.csproj" />
     <ProjectReference Include="..\Bahchi.Execution\Bahchi.Execution.csproj" />
     <ProjectReference Include="..\Bahchi.Parser\Bahchi.Parser.csproj" />
+    <ProjectReference Include="..\Bahchi.Semantics\Bahchi.Semantics.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
