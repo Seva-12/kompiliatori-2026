@@ -27,12 +27,8 @@ public class ParserTests
             "void main() { 2 + ; }",
             "void main() { print(abs()); }",
             "void main() { print(abs(1, 2)); }",
-            "void main() { print(Abs(-5)); }",
             "void main() { print(min()); }",
-            "void main() { print(min(1)); }",
-            "void main() { print(max(1, 2, 3)); }",
             "void main() { print(max(1 2)); }",
-            "void main() { print(Max(1, 2)); }",
             "void main() { print(read(1)); }",
             "void main() { print(\"min\"(1, 2)); }",
             "void main() { print(\"max\"(1, 2)); }",
@@ -45,6 +41,14 @@ public class ParserTests
             "void main() { x = ; }",
             "void main() { x = 10 }",
             "void main() { int x = 5; print(2 + (x = 10)); }",
+            "int foo(int) { return 5; } void main() {}",
+            "int foo(int x,) { return x; } void main() {}",
+            "int foo(int x int y) { return x; } void main() {}",
+            "int foo() { return 5 } void main() {}",
+            "void main() { foo(1,); }",
+            "void main() { foo(1 2); }",
+            "void main() { print(max()); }",
+            "void main() { print(min(1,)); }",
         };
     }
 
@@ -75,6 +79,15 @@ public class ParserTests
             "void main() { int abs = 5; print(abs); }",
             "void main() { int min = 5; print(min); }",
             "void main() { int max = 5; print(max); }",
+            "int foo() { return 5; } void main() { print(foo()); }",
+            "int add(int a, int b) { return a + b; } void main() { print(add(2, 3)); }",
+            "void hello() { print(42); } void main() { hello(); }",
+            "void show(int x) { print(x); } void main() { show(10); }",
+            "void foo() { return; } void main() { foo(); }",
+            "void main() { print(Abs(-5)); }",
+            "void main() { print(Max(1, 2)); }",
+            "void main() { print(min(1)); }",
+            "void main() { print(max(1, 2, 3)); }",
         };
     }
 
@@ -156,10 +169,10 @@ public class ParserTests
         PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
         MinMaxExpression min = Assert.IsType<MinMaxExpression>(print.Value);
         Assert.True(min.IsMin);
-        Assert.IsType<AbsExpression>(min.Left);
-        MinMaxExpression max = Assert.IsType<MinMaxExpression>(min.Right);
+        Assert.IsType<AbsExpression>(min.Arguments[0]);
+        MinMaxExpression max = Assert.IsType<MinMaxExpression>(min.Arguments[1]);
         Assert.False(max.IsMin);
-        Assert.Same(ReadExpression.Instance, max.Left);
+        Assert.Same(ReadExpression.Instance, max.Arguments[0]);
     }
 
     [Fact]

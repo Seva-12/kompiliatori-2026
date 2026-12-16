@@ -17,8 +17,12 @@ public class AstEvaluatorTests
             { Binary(BinaryOperator.Divide, 10, 3), 3 },
             { Binary(BinaryOperator.Modulo, 10, 3), 1 },
             { new AbsExpression(new IntLiteral(-7)), 7 },
-            { new MinMaxExpression(new IntLiteral(3), new IntLiteral(8), isMin: true), 3 },
-            { new MinMaxExpression(new IntLiteral(3), new IntLiteral(8), isMin: false), 8 },
+            { new MinMaxExpression([new IntLiteral(3), new IntLiteral(8)], isMin: true), 3 },
+            { new MinMaxExpression([new IntLiteral(3), new IntLiteral(8)], isMin: false), 8 },
+            { new MinMaxExpression([new IntLiteral(5)], isMin: true), 5 },
+            { new MinMaxExpression([new IntLiteral(5)], isMin: false), 5 },
+            { new MinMaxExpression([new IntLiteral(8), new IntLiteral(-3), new IntLiteral(5)], isMin: true), -3 },
+            { new MinMaxExpression([new IntLiteral(8), new IntLiteral(-3), new IntLiteral(5)], isMin: false), 8 },
             {
                 // 2 + 3 * 4 = 14 — проверяем, что AST уже расставлен по приоритетам.
                 Binary(
@@ -253,6 +257,91 @@ public class AstEvaluatorTests
 
         Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
 
+        Assert.Empty(env.Outputs);
+    }
+
+    [Fact]
+    public void FunctionCallReturnsExpectedValue()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration function = new(
+            "getFive",
+            true,
+            [],
+            [new ReturnStatement(new IntLiteral(5))]);
+
+        ProgramNode program = new(
+            new MainFunction(
+            [
+                new PrintStatement(new FunctionCallExpression("getFive", [])),
+            ]),
+            [function]);
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([5], env.Outputs);
+    }
+
+    [Fact]
+    public void VoidFunctionAcceptsParameter()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration function = new(
+            "show",
+            false,
+            ["x"],
+            [
+                new PrintStatement(new VariableExpression("x")),
+                new ReturnStatement(null),
+                new PrintStatement(new IntLiteral(99)),
+            ]);
+
+        ProgramNode program = new(
+            new MainFunction(
+            [
+                new ExpressionStatement(
+                    new FunctionCallExpression("show", [new IntLiteral(10)])),
+            ]),
+            [function]);
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([10], env.Outputs);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void InvalidFunctionCallThrowsException(
+        bool returnsValue,
+        bool hasReturnValue,
+        bool requiresValue)
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration function = new(
+            "f",
+            returnsValue,
+            [],
+            [new ReturnStatement(hasReturnValue ? new IntLiteral(5) : null)]);
+
+        FunctionCallExpression call = new("f", []);
+
+        Statement statement = requiresValue
+            ? new PrintStatement(call)
+            : new ExpressionStatement(call);
+
+        ProgramNode program = new(
+            new MainFunction([statement]),
+            [function]);
+
+        Assert.Throws<InvalidOperationException>(() => evaluator.Evaluate(program));
         Assert.Empty(env.Outputs);
     }
 

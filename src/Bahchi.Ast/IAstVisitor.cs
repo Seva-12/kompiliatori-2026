@@ -27,4 +27,10 @@ public interface IAstVisitor
     void Visit(VariableDeclaration node);
 
     void Visit(AssignmentStatement node);
+
+    void Visit(FunctionDeclaration node);
+
+    void Visit(FunctionCallExpression node);
+
+    void Visit(ReturnStatement node);
 }

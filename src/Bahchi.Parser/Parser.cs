@@ -21,9 +21,17 @@ public class Parser
 
     public ProgramNode ParseProgram()
     {
+        List<FunctionDeclaration> functions = [];
+
+        while (_currentToken.Type == TokenType.Int || (_currentToken.Type == TokenType.Void
+        && _nextToken.Value?.ToString() != "main"))
+        {
+            functions.Add(ParseFunctionDeclaration());
+        }
+
         MainFunction mainFunction = ParseMainFunction();
         Expect(TokenType.EndOfFile);
-        return new ProgramNode(mainFunction);
+        return new ProgramNode(mainFunction, functions);
     }
 
     private MainFunction ParseMainFunction()
@@ -79,6 +87,11 @@ public class Parser
             && _currentToken.Value?.ToString() is "min" or "max" && _nextToken.Type == TokenType.LeftParen)
         {
             return ParseMinMaxCall();
+        }
+
+        if (_currentToken.Type == TokenType.Identifier && _nextToken.Type == TokenType.LeftParen)
+        {
+            return ParseFunctionCall();
         }
 
         if (_currentToken.Type == TokenType.LeftParen)
@@ -203,8 +216,27 @@ public class Parser
         return new AssignmentStatement(name, value);
     }
 
+    private Statement ParseReturnStatement()
+    {
+        Expect(TokenType.Return);
+        Expression? value = null;
+
+        if (_currentToken.Type != TokenType.Semicolon)
+        {
+            value = ParseExpression();
+        }
+
+        Expect(TokenType.Semicolon);
+        return new ReturnStatement(value);
+    }
+
     private Statement ParseInstruction()
     {
+        if (_currentToken.Type == TokenType.Return)
+        {
+            return ParseReturnStatement();
+        }
+
         if (_currentToken.Type == TokenType.Int)
         {
             return ParseVariableDeclaration();
@@ -256,16 +288,31 @@ public class Parser
         return new AbsExpression(argument);
     }
 
+    private Expression ParseFunctionCall()
+    {
+        string functionName = _currentToken.Value?.ToString() ?? throw new FormatException("Expected function name.");
+        Advance();
+
+        Expect(TokenType.LeftParen);
+        List<Expression> arguments = ParseArgumentList();
+        Expect(TokenType.RightParen);
+        return new FunctionCallExpression(functionName, arguments);
+    }
+
     private Expression ParseMinMaxCall()
     {
         string? functionName = _currentToken.Value?.ToString();
         Advance();
         Expect(TokenType.LeftParen);
-        Expression left = ParseExpression();
-        Expect(TokenType.Comma);
-        Expression right = ParseExpression();
+        List<Expression> arguments = ParseArgumentList();
         Expect(TokenType.RightParen);
-        return new MinMaxExpression(left, right, isMin: functionName == "min");
+
+        if (arguments.Count == 0)
+        {
+            throw new FormatException("Expected at least one argument.");
+        }
+
+        return new MinMaxExpression(arguments, functionName == "min");
     }
 
     private Expression ParseReadCall()
@@ -274,5 +321,88 @@ public class Parser
         Expect(TokenType.LeftParen);
         Expect(TokenType.RightParen);
         return ReadExpression.Instance;
+    }
+
+    private FunctionDeclaration ParseFunctionDeclaration()
+    {
+        if (_currentToken.Type != TokenType.Int && _currentToken.Type != TokenType.Void)
+        {
+            throw new FormatException("Expected function return type.");
+        }
+
+        bool returnsValue = _currentToken.Type == TokenType.Int;
+
+        Advance();
+
+        if (_currentToken.Type != TokenType.Identifier)
+        {
+            throw new FormatException("Expected function name.");
+        }
+
+        string name = _currentToken.Value?.ToString() ?? throw new FormatException("Expected function name.");
+        Advance();
+
+        Expect(TokenType.LeftParen);
+        List<string> parameters = ParseParameterList();
+        Expect(TokenType.RightParen);
+        Expect(TokenType.LeftBrace);
+        List<Statement> body = ParseInstructionList();
+        Expect(TokenType.RightBrace);
+        return new FunctionDeclaration(name, returnsValue, parameters, body);
+    }
+
+    private List<string> ParseParameterList()
+    {
+        List<string> parameters = [];
+
+        if (_currentToken.Type == TokenType.RightParen)
+        {
+            return parameters;
+        }
+
+        while (true)
+        {
+            Expect(TokenType.Int);
+
+            if (_currentToken.Type != TokenType.Identifier)
+            {
+                throw new FormatException("Expected parameter name.");
+            }
+
+            string name = _currentToken.Value?.ToString() ?? throw new FormatException("Expected parameter name.");
+
+            parameters.Add(name);
+
+            Advance();
+
+            if (_currentToken.Type != TokenType.Comma)
+            {
+                return parameters;
+            }
+
+            Advance();
+        }
+    }
+
+    private List<Expression> ParseArgumentList()
+    {
+        List<Expression> arguments = [];
+
+        if (_currentToken.Type == TokenType.RightParen)
+        {
+            return arguments;
+        }
+
+        while (true)
+        {
+            arguments.Add(ParseExpression());
+
+            if (_currentToken.Type != TokenType.Comma)
+            {
+                return arguments;
+            }
+
+            Advance();
+        }
     }
 }
