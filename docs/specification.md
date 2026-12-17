@@ -15,7 +15,10 @@ Bahchi - это процедурный, статически типизиров�
 - array - массивы 
 - struct - структуры
 
-В третьей итерации поддерживаются целочисленные переменные, выражения, параметры функций и пользовательские функции с возвращаемым типом int или void. Остальные типы будут реализованы в следующих итерациях.
+В четвёртой итерации поддерживаются целочисленные переменные, выражения,
+параметры функций, пользовательские функции с возвращаемым типом int или void,
+тип bool, ветвления if/else, циклы while и for, оператор break, операторы
+сравнения и логические операции, рекурсия, вложенные области видимости.
 
 ## Лексика
 Идентификатор — это последовательность букв английского алфавита, цифр и символов подчёркивания "_", которая начинается с буквы английского алфавита (a–z, A–Z) или символа подчёркивания _.
@@ -51,43 +54,89 @@ main_function = "void", "main", "(", ")", "{", instruction_list, "}" ;
 
 instruction_list = { instruction } ;
 
-instruction = ( expression
-              | print_instruction
+instruction = ( statement
               | variable_declaration
               | assignment
-              | return_instruction ), ";" ;
+              | return_instruction ) ;
 
-expression = term, { ("+" | "-"), term } ;
+statement = block
+          | print_instruction
+          | if_statement
+          | while_statement
+          | for_statement
+          | break_statement
+          | expression_statement ;
+
+block = "{", instruction_list, "}" ;
+
+expression_statement = expression, ";" ;
+
+print_instruction = "print", "(", expression, ")", ";" ;
+
+if_statement = "if", "(", expression, ")", statement, [ "else", statement ] ;
+
+while_statement = "while", "(", expression, ")", statement ;
+
+for_statement = "for", "(", [ for_init ], ";", [ expression ], ";", [ for_update ], ")", statement ;
+
+for_init = variable_declaration | assignment | expression ;
+
+for_update = assignment | expression ;
+
+for_variable_declaration = type, identifier, "=", expression ;
+
+break_statement = "break", ";" ;
+
+variable_declaration = type, identifier, "=", expression, ";" ;
+
+type = "int" | "bool" ;
+
+assignment = identifier, "=", expression, ";" ;
+
+return_instruction = "return", [ expression ], ";" ;
+
+expression = logical_or ;
+
+logical_or = logical_and, { "||", logical_and } ;
+
+logical_and = equality, { "&&", equality } ;
+
+equality = comparison, { ("==" | "!="), comparison } ;
+
+comparison = additive, { ("<" | "<=" | ">" | ">="), additive } ;
+
+additive = term, { ("+" | "-"), term } ;
 
 term = unary_expression, { ("*" | "/" | "%"), unary_expression } ;
 
-unary_expression = ("+" | "-"), unary_expression
+unary_expression = ("+" | "-" | "!"), unary_expression
                  | primary_expression ;
 
 primary_expression = integer_literal
+                   | boolean_literal
                    | "(", expression, ")"
                    | read_call
+                   | abs_call
+                   | min_max_call
                    | identifier, [ call_arguments ] ;
 
-print_instruction = "print", "(", expression, ")" ;
+boolean_literal = "true" | "false" ;
 
 read_call = "read", "(", ")" ;
 
-variable_declaration = "int", identifier, "=", expression ;
+abs_call = "abs", "(", expression, ")" ;
 
-assignment = identifier, "=", expression ;
+min_max_call = ("min" | "max"), "(", expression, { ",", expression }, ")" ;
+
+call_arguments = "(", [ argument_list ], ")" ;
+
+argument_list = expression, { ",", expression } ;
 
 function_declaration = ("int" | "void"), identifier, "(", [ parameter_list ], ")", "{", instruction_list, "}" ;
 
 parameter = "int", identifier ;
 
 parameter_list = parameter, { ",", parameter } ;
-
-argument_list = expression, { ",", expression } ;
-
-call_arguments = "(", [ argument_list ], ")" ;
-
-return_instruction = "return", [ expression ] ;
 ```
 Для различения объявления пользовательской функции и точки входа main, а также присваивания и выражения, начинающегося с идентификатора, парсер использует просмотр следующей лексемы.
 ### Приоритет и ассоциативность операторов
@@ -125,7 +174,7 @@ return_instruction = "return", [ expression ] ;
 - Нулевой символ (`\0`) во входной строке считается ошибкой.
 - Семантический анализ выполняется после синтаксического анализа и до начала интерпретации программы.
 ### Переменные
-- Переменная имеет имя, тип int и значение.
+- Переменная имеет имя, тип int или bool, и значение.
 - При объявлении переменная обязательно инициализируется.
 - Повторное объявление в одной области видимости запрещено.
 - Обращение к необъявленной переменной является ошибкой.
@@ -156,8 +205,31 @@ return_instruction = "return", [ expression ] ;
 - Вызов необъявленной функции является семантической ошибкой.
 - Функция с типом void может завершиться без инструкции return или с помощью return без выражения.
 - Функция main является точкой входа программы, не может вызываться явно и не возвращает значение.
-- Прямая и косвенная рекурсия в третьей итерации не поддерживаются. Попытка рекурсивного вызова является ошибкой выполнения.
+- Прямая и косвенная рекурсия поддерживается. Каждый вызов имеет собственные параметры и локальные переменные; рекурсивные вызовы не разделяют области видимости.
+- Бесконечная рекурсия (без базового случая) приводит к переполнению стека выполнения и аварийному завершению процесса.
+- Бесконечная рекурсия (без базового случая) приводит к переполнению стека и аварийному завершению процесса.
 - Уникальность имён функций и уникальность имён параметров внутри каждой функции проверяются на этапе семантического анализа.
 - Соответствие возвращаемого значения типу функции проверяется на этапе семантического анализа.
 - Семантической проверке подвергаются все инструкции и объявления функций независимо от того, будут ли они выполнены при интерпретации программы.
 - Функция может вызывать другую пользовательскую функцию независимо от порядка их объявления.
+### Ветвления и циклы
+- Условие if, while и for должно иметь тип bool.
+- Ветвь else необязательна и связывается с ближайшим if.
+- Тело if/while/for — блок или одна инструкция.
+- break допустим только внутри тела while или for; вне цикла — семантическая ошибка.
+- for-заголовок образует область видимости: переменная, объявленная в init, видна в condition, update и теле, но не после цикла.
+- Тело while и for выполняется, пока условие истинно. break прерывает выполнение ближайшего охватывающего цикла.
+### Тип bool
+- Литералы true и false имеют тип bool.
+- Операторы ==, !=, <, <=, >, >= применимы к двум int и возвращают bool.
+- Операторы &&, || применимы к двум bool и возвращают bool.
+- Унарный оператор ! применим к bool и возвращает bool.
+- Логические операторы && и || вычисляются с коротким замыканием: правый операнд не вычисляется, если результат определяется левым.
+### Области видимости
+- Блок { ... } образует новую область видимости.
+- Переменные внутреннего блока могут затенять (shadow) переменные внешнего.
+- Повторное объявление переменной в одной и той же области видимости — семантическая ошибка.
+- Область видимости параметров функции — вся функция; params и локальные переменные разделяют одну область.
+### Возврат значения
+- Функция int обязана возвращать значение на всех путях выполнения: функция, в которой существует путь, не заканчивающийся инструкцией return со значением, — семантическая ошибка.
+- Анализ «всех путей» учитывает: return, блок (если хотя бы одна инструкция в нём всегда возвращает), if с else (если обе ветви всегда возвращают). while и for не гарантируют возврат.

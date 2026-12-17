@@ -49,6 +49,15 @@ public class ParserTests
             "void main() { foo(1 2); }",
             "void main() { print(max()); }",
             "void main() { print(min(1,)); }",
+            "void main() { if (true) }",
+            "void main() { if (true) {} else }",
+            "void main() { while () {} }",
+            "void main() { while }",
+            "void main() { for () {} }",
+            "void main() { for (int i = 0; i < 10; i = i + 1) }",
+            "void main() { break }",
+            "void main() { print(1 ==); }",
+            "void main() { print(&& 2); }",
         };
     }
 
@@ -88,6 +97,17 @@ public class ParserTests
             "void main() { print(Max(1, 2)); }",
             "void main() { print(min(1)); }",
             "void main() { print(max(1, 2, 3)); }",
+            "void main() { if (true) print(1); }",
+            "void main() { if (true) print(1); else print(2); }",
+            "void main() { while (false) {} }",
+            "void main() { for (int i = 0; i < 10; i = i + 1) {} }",
+            "void main() { for (;;) {} }",
+            "void main() { for (i = 0; ; ) {} }",
+            "void main() { break; }",
+            "void main() { print(1 == 2); }",
+            "void main() { print(1 < 2 && 3 > 2); }",
+            "void main() { print(!true); }",
+            "void main() { if (true) { } else if (false) { } else { } }",
         };
     }
 
@@ -242,5 +262,74 @@ public class ParserTests
         Assert.Equal(2, call.Arguments.Count);
         Assert.Equal(2, Assert.IsType<IntLiteral>(call.Arguments[0]).Value);
         Assert.Equal(3, Assert.IsType<IntLiteral>(call.Arguments[1]).Value);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsIfElseAst()
+    {
+        ProgramParser parser = new("void main() { if (1 < 2) print(1); else print(2); }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        IfStatement ifStatement = Assert.IsType<IfStatement>(Assert.Single(program.MainFunction.Body));
+        Assert.IsType<BinaryExpression>(ifStatement.Condition);
+        Assert.IsType<PrintStatement>(ifStatement.ThenBranch);
+        Assert.IsType<PrintStatement>(ifStatement.ElseBranch);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsWhileAst()
+    {
+        ProgramParser parser = new("void main() { while (true) { print(1); } }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        WhileStatement whileStatement = Assert.IsType<WhileStatement>(Assert.Single(program.MainFunction.Body));
+        Assert.IsType<BooleanLiteral>(whileStatement.Condition);
+        Assert.IsType<BlockStatement>(whileStatement.Body);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsForAst()
+    {
+        ProgramParser parser = new("void main() { for (int i = 0; i < 3; i = i + 1) print(i); }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        ForStatement forStatement = Assert.IsType<ForStatement>(Assert.Single(program.MainFunction.Body));
+        Assert.IsType<VariableDeclaration>(forStatement.Initializer);
+        Assert.IsType<BinaryExpression>(forStatement.Condition);
+        Assert.IsType<AssignmentStatement>(forStatement.Update);
+        Assert.IsType<PrintStatement>(forStatement.Body);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsBooleanAndLogicAst()
+    {
+        ProgramParser parser = new("void main() { print(!(true && false) || 1 == 2); }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        PrintStatement print = Assert.IsType<PrintStatement>(Assert.Single(program.MainFunction.Body));
+        BinaryExpression or = Assert.IsType<BinaryExpression>(print.Value);
+        Assert.Equal(BinaryOperator.Or, or.Op);
+        UnaryExpression not = Assert.IsType<UnaryExpression>(or.Left);
+        Assert.Equal(UnaryOperator.Not, not.Op);
+        BinaryExpression and = Assert.IsType<BinaryExpression>(not.Operand);
+        Assert.Equal(BinaryOperator.And, and.Op);
+        BinaryExpression equal = Assert.IsType<BinaryExpression>(or.Right);
+        Assert.Equal(BinaryOperator.Equal, equal.Op);
+    }
+
+    [Fact]
+    public void ParseProgramBuildsBreakAst()
+    {
+        ProgramParser parser = new("void main() { while (true) { break; } }");
+
+        ProgramNode program = parser.ParseProgram();
+
+        WhileStatement whileStatement = Assert.IsType<WhileStatement>(Assert.Single(program.MainFunction.Body));
+        BlockStatement block = Assert.IsType<BlockStatement>(whileStatement.Body);
+        Assert.IsType<BreakStatement>(Assert.Single(block.Statements));
     }
 }

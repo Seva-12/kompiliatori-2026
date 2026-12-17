@@ -417,6 +417,298 @@ public class AstEvaluatorTests
         Assert.Equal([1, 2], env.Outputs);
     }
 
+    [Fact]
+    public void IfStatement_TakesThenBranchWhenConditionTrue()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = ProgramWithStatement(new IfStatement(
+            new BooleanLiteral(true),
+            new PrintStatement(new IntLiteral(1)),
+            new PrintStatement(new IntLiteral(2))));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([1], env.Outputs);
+    }
+
+    [Fact]
+    public void IfStatement_TakesElseBranchWhenConditionFalse()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = ProgramWithStatement(new IfStatement(
+            new BooleanLiteral(false),
+            new PrintStatement(new IntLiteral(1)),
+            new PrintStatement(new IntLiteral(2))));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([2], env.Outputs);
+    }
+
+    [Fact]
+    public void WhileStatement_ExecutesBodyUntilConditionFalse()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("i", new IntLiteral(0)),
+            new WhileStatement(
+                new BinaryExpression(
+                    new VariableExpression("i"),
+                    BinaryOperator.Less,
+                    new IntLiteral(3)),
+                new BlockStatement(
+                [
+                    new PrintStatement(new VariableExpression("i")),
+                    new AssignmentStatement("i", Binary(
+                        BinaryOperator.Add,
+                        new VariableExpression("i"),
+                        new IntLiteral(1))),
+                ])),
+        ]));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([0, 1, 2], env.Outputs);
+    }
+
+    [Fact]
+    public void WhileStatement_BreakExitsLoop()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("i", new IntLiteral(0)),
+            new WhileStatement(
+                new BooleanLiteral(true),
+                new BlockStatement(
+                [
+                    new IfStatement(
+                        Binary(BinaryOperator.Equal, new VariableExpression("i"), 2),
+                        new BreakStatement(),
+                        null),
+                    new PrintStatement(new VariableExpression("i")),
+                    new AssignmentStatement("i", Binary(
+                        BinaryOperator.Add,
+                        new VariableExpression("i"),
+                        new IntLiteral(1))),
+                ])),
+        ]));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([0, 1], env.Outputs);
+    }
+
+    [Fact]
+    public void ForStatement_ExecutesInCorrectOrder()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new ForStatement(
+                new VariableDeclaration("i", new IntLiteral(0)),
+                Binary(BinaryOperator.Less, new VariableExpression("i"), 3),
+                new AssignmentStatement("i", Binary(
+                    BinaryOperator.Add,
+                    new VariableExpression("i"),
+                    new IntLiteral(1))),
+                new PrintStatement(new VariableExpression("i"))),
+        ]));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([0, 1, 2], env.Outputs);
+    }
+
+    [Fact]
+    public void AndShortCircuits_WhenLeftIsFalse()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration boom = new(
+            "boom",
+            true,
+            [],
+            [
+                new PrintStatement(new IntLiteral(999)),
+                new ReturnStatement(new IntLiteral(1)),
+            ]);
+
+        ProgramNode program = new(
+            new MainFunction(
+            [
+                new ExpressionStatement(new BinaryExpression(
+                    new BooleanLiteral(false),
+                    BinaryOperator.And,
+                    new BinaryExpression(
+                        new FunctionCallExpression("boom", []),
+                        BinaryOperator.Equal,
+                        new IntLiteral(1)))),
+                new PrintStatement(new IntLiteral(1)),
+            ]),
+            [boom]);
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([1], env.Outputs);
+    }
+
+    [Fact]
+    public void OrShortCircuits_WhenLeftIsTrue()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration boom = new(
+            "boom",
+            true,
+            [],
+            [
+                new PrintStatement(new IntLiteral(999)),
+                new ReturnStatement(new IntLiteral(0)),
+            ]);
+
+        ProgramNode program = new(
+            new MainFunction(
+            [
+                new ExpressionStatement(new BinaryExpression(
+                    new BooleanLiteral(true),
+                    BinaryOperator.Or,
+                    new BinaryExpression(
+                        new FunctionCallExpression("boom", []),
+                        BinaryOperator.Equal,
+                        new IntLiteral(1)))),
+                new PrintStatement(new IntLiteral(1)),
+            ]),
+            [boom]);
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([1], env.Outputs);
+    }
+
+    [Fact]
+    public void NestedBlock_AllowsShadowing()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        ProgramNode program = new(new MainFunction(
+        [
+            new VariableDeclaration("x", new IntLiteral(1)),
+            new BlockStatement(
+            [
+                new VariableDeclaration("x", new IntLiteral(2)),
+                new PrintStatement(new VariableExpression("x")),
+            ]),
+            new PrintStatement(new VariableExpression("x")),
+        ]));
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([2, 1], env.Outputs);
+    }
+
+    [Fact]
+    public void DirectRecursion_ComputesFactorial()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration fact = new(
+            "fact",
+            true,
+            ["n"],
+            [
+                new IfStatement(
+                    Binary(BinaryOperator.LessEqual, new VariableExpression("n"), 1),
+                    new ReturnStatement(new IntLiteral(1)),
+                    null),
+                new ReturnStatement(new BinaryExpression(
+                    new VariableExpression("n"),
+                    BinaryOperator.Multiply,
+                    new FunctionCallExpression(
+                        "fact",
+                        [
+                            Binary(BinaryOperator.Subtract, new VariableExpression("n"), 1),
+                        ]))),
+            ]);
+
+        ProgramNode program = new(
+            new MainFunction(
+            [
+                new PrintStatement(new FunctionCallExpression("fact", [new IntLiteral(5)])),
+            ]),
+            [fact]);
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([120], env.Outputs);
+    }
+
+    [Fact]
+    public void MutualRecursion_EvenAndOdd()
+    {
+        FakeEnvironment env = new();
+        AstEvaluator evaluator = new(env);
+
+        FunctionDeclaration isEven = new(
+            "isEven",
+            true,
+            ["n"],
+            [
+                new IfStatement(
+                    Binary(BinaryOperator.Equal, new VariableExpression("n"), 0),
+                    new ReturnStatement(new IntLiteral(1)),
+                    null),
+                new ReturnStatement(new FunctionCallExpression(
+                    "isOdd",
+                    [
+                        Binary(BinaryOperator.Subtract, new VariableExpression("n"), 1),
+                    ])),
+            ]);
+
+        FunctionDeclaration isOdd = new(
+            "isOdd",
+            true,
+            ["n"],
+            [
+                new IfStatement(
+                    Binary(BinaryOperator.Equal, new VariableExpression("n"), 0),
+                    new ReturnStatement(new IntLiteral(0)),
+                    null),
+                new ReturnStatement(new FunctionCallExpression(
+                    "isEven",
+                    [
+                        Binary(BinaryOperator.Subtract, new VariableExpression("n"), 1),
+                    ])),
+            ]);
+
+        ProgramNode program = new(
+            new MainFunction(
+            [
+                new PrintStatement(new FunctionCallExpression("isEven", [new IntLiteral(6)])),
+                new PrintStatement(new FunctionCallExpression("isOdd", [new IntLiteral(6)])),
+            ]),
+            [isEven, isOdd]);
+
+        evaluator.Evaluate(program);
+
+        Assert.Equal([1, 0], env.Outputs);
+    }
+
     private static BinaryExpression Binary(BinaryOperator op, int left, int right)
     {
         return Binary(op, new IntLiteral(left), new IntLiteral(right));
@@ -425,6 +717,11 @@ public class AstEvaluatorTests
     private static BinaryExpression Binary(BinaryOperator op, Expression left, Expression right)
     {
         return new BinaryExpression(left, op, right);
+    }
+
+    private static BinaryExpression Binary(BinaryOperator op, Expression left, int right)
+    {
+        return Binary(op, left, new IntLiteral(right));
     }
 
     private static ProgramNode ProgramWithStatement(Statement statement)

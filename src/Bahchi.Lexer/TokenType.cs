@@ -226,4 +226,14 @@ public enum TokenType
     /// Разделитель-точка с запятой (;).
     /// </summary>
     Semicolon,
+
+        /// <summary>
+    /// Ключевое слово for.
+    /// </summary>
+    For,
+
+    /// <summary>
+    /// Ключевое слово break.
+    /// </summary>
+    Break,
 }

@@ -1,5 +1,4 @@
 using Bahchi.Ast;
-
 using Bahchi.Lexer;
 
 using SourceLexer = Bahchi.Lexer.Lexer;
@@ -70,6 +69,132 @@ public class Parser
         Advance();
     }
 
+    private Expression ParseExpression()
+    {
+        Expression left = ParseAnd();
+        while (_currentToken.Type == TokenType.Or)
+        {
+            Advance();
+            Expression right = ParseAnd();
+            left = new BinaryExpression(left, BinaryOperator.Or, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseAnd()
+    {
+        Expression left = ParseEquality();
+        while (_currentToken.Type == TokenType.And)
+        {
+            Advance();
+            Expression right = ParseEquality();
+            left = new BinaryExpression(left, BinaryOperator.And, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseEquality()
+    {
+        Expression left = ParseComparison();
+        while (_currentToken.Type is TokenType.Equal or TokenType.NotEqual)
+        {
+            BinaryOperator op = _currentToken.Type == TokenType.Equal
+                ? BinaryOperator.Equal
+                : BinaryOperator.NotEqual;
+            Advance();
+            Expression right = ParseComparison();
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseComparison()
+    {
+        Expression left = ParseAdditive();
+        while (_currentToken.Type is TokenType.Less or TokenType.LessEqual
+            or TokenType.Greater or TokenType.GreaterEqual)
+        {
+            BinaryOperator op = _currentToken.Type switch
+            {
+                TokenType.Less => BinaryOperator.Less,
+                TokenType.LessEqual => BinaryOperator.LessEqual,
+                TokenType.Greater => BinaryOperator.Greater,
+                TokenType.GreaterEqual => BinaryOperator.GreaterEqual,
+                _ => throw new InvalidOperationException(),
+            };
+            Advance();
+            Expression right = ParseAdditive();
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseAdditive()
+    {
+        Expression left = ParseTerm();
+        while (_currentToken.Type is TokenType.Plus or TokenType.Minus)
+        {
+            BinaryOperator op = _currentToken.Type switch
+            {
+                TokenType.Plus => BinaryOperator.Add,
+                TokenType.Minus => BinaryOperator.Subtract,
+                _ => throw new InvalidOperationException(),
+            };
+            Advance();
+            Expression right = ParseTerm();
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseTerm()
+    {
+        Expression left = ParseUnaryExpression();
+        while (_currentToken.Type is TokenType.Star or TokenType.Slash or TokenType.Percent)
+        {
+            BinaryOperator op = _currentToken.Type switch
+            {
+                TokenType.Star => BinaryOperator.Multiply,
+                TokenType.Slash => BinaryOperator.Divide,
+                TokenType.Percent => BinaryOperator.Modulo,
+                _ => throw new InvalidOperationException(),
+            };
+            Advance();
+            Expression right = ParseUnaryExpression();
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private Expression ParseUnaryExpression()
+    {
+        if (_currentToken.Type == TokenType.Plus)
+        {
+            Advance();
+            return new UnaryExpression(UnaryOperator.Plus, ParseUnaryExpression());
+        }
+
+        if (_currentToken.Type == TokenType.Minus)
+        {
+            Advance();
+            return new UnaryExpression(UnaryOperator.Minus, ParseUnaryExpression());
+        }
+
+        if (_currentToken.Type == TokenType.Not)
+        {
+            Advance();
+            return new UnaryExpression(UnaryOperator.Not, ParseUnaryExpression());
+        }
+
+        return ParsePrimaryExpression();
+    }
+
     private Expression ParsePrimaryExpression()
     {
         if (_currentToken.Type == TokenType.Read)
@@ -109,6 +234,18 @@ public class Parser
             return new VariableExpression(name);
         }
 
+        if (_currentToken.Type == TokenType.True)
+        {
+            Advance();
+            return new BooleanLiteral(true);
+        }
+
+        if (_currentToken.Type == TokenType.False)
+        {
+            Advance();
+            return new BooleanLiteral(false);
+        }
+
         if (_currentToken.Type != TokenType.IntLiteral)
         {
             throw new FormatException("Expected integer literal.");
@@ -122,65 +259,9 @@ public class Parser
         return new IntLiteral(value);
     }
 
-    private Expression ParseUnaryExpression()
-    {
-        if (_currentToken.Type == TokenType.Plus)
-        {
-            Advance();
-            return new UnaryExpression(UnaryOperator.Plus, ParseUnaryExpression());
-        }
-
-        if (_currentToken.Type == TokenType.Minus)
-        {
-            Advance();
-            return new UnaryExpression(UnaryOperator.Minus, ParseUnaryExpression());
-        }
-
-        return ParsePrimaryExpression();
-    }
-
-    private Expression ParseTerm()
-    {
-        Expression left = ParseUnaryExpression();
-        while (_currentToken.Type is TokenType.Star or TokenType.Slash or TokenType.Percent)
-        {
-            BinaryOperator op = _currentToken.Type switch
-            {
-                TokenType.Star => BinaryOperator.Multiply,
-                TokenType.Slash => BinaryOperator.Divide,
-                TokenType.Percent => BinaryOperator.Modulo,
-                _ => throw new InvalidOperationException(),
-            };
-            Advance();
-            Expression right = ParseUnaryExpression();
-            left = new BinaryExpression(left, op, right);
-        }
-
-        return left;
-    }
-
-    private Expression ParseExpression()
-    {
-        Expression left = ParseTerm();
-        while (_currentToken.Type is TokenType.Plus or TokenType.Minus)
-        {
-            BinaryOperator op = _currentToken.Type switch
-            {
-                TokenType.Plus => BinaryOperator.Add,
-                TokenType.Minus => BinaryOperator.Subtract,
-                _ => throw new InvalidOperationException(),
-            };
-            Advance();
-            Expression right = ParseTerm();
-            left = new BinaryExpression(left, op, right);
-        }
-
-        return left;
-    }
-
     private Statement ParseVariableDeclaration()
     {
-        Expect(TokenType.Int);
+        BahchiType type = ParseType();
 
         if (_currentToken.Type != TokenType.Identifier)
         {
@@ -195,7 +276,24 @@ public class Parser
         Expect(TokenType.Assign);
         Expression initializer = ParseExpression();
         Expect(TokenType.Semicolon);
-        return new VariableDeclaration(name, initializer);
+        return new VariableDeclaration(name, type, initializer);
+    }
+
+    private BahchiType ParseType()
+    {
+        if (_currentToken.Type == TokenType.Int)
+        {
+            Advance();
+            return BahchiType.Int;
+        }
+
+        if (_currentToken.Type == TokenType.Bool)
+        {
+            Advance();
+            return BahchiType.Bool;
+        }
+
+        throw new FormatException("Expected type.");
     }
 
     private Statement ParseAssignment()
@@ -230,6 +328,125 @@ public class Parser
         return new ReturnStatement(value);
     }
 
+    private Statement ParseIfStatement()
+    {
+        Expect(TokenType.If);
+        Expect(TokenType.LeftParen);
+        Expression condition = ParseExpression();
+        Expect(TokenType.RightParen);
+        Statement thenBranch = ParseStatement();
+        Statement? elseBranch = null;
+
+        if (_currentToken.Type == TokenType.Else)
+        {
+            Advance();
+            elseBranch = ParseStatement();
+        }
+
+        return new IfStatement(condition, thenBranch, elseBranch);
+    }
+
+    private Statement ParseWhileStatement()
+    {
+        Expect(TokenType.While);
+        Expect(TokenType.LeftParen);
+        Expression condition = ParseExpression();
+        Expect(TokenType.RightParen);
+        Statement body = ParseStatement();
+        return new WhileStatement(condition, body);
+    }
+
+    private Statement ParseForStatement()
+    {
+        Expect(TokenType.For);
+        Expect(TokenType.LeftParen);
+
+        Statement? initializer = null;
+        if (_currentToken.Type != TokenType.Semicolon)
+        {
+            initializer = ParseForClause();
+        }
+
+        Expect(TokenType.Semicolon);
+
+        Expression? condition = null;
+        if (_currentToken.Type != TokenType.Semicolon)
+        {
+            condition = ParseExpression();
+        }
+
+        Expect(TokenType.Semicolon);
+
+        Statement? update = null;
+        if (_currentToken.Type != TokenType.RightParen)
+        {
+            update = ParseForClause();
+        }
+
+        Expect(TokenType.RightParen);
+
+        Statement body = ParseStatement();
+        return new ForStatement(initializer, condition, update, body);
+    }
+
+    private Statement ParseForClause()
+    {
+        if (_currentToken.Type is TokenType.Int or TokenType.Bool)
+        {
+            BahchiType type = ParseType();
+
+            if (_currentToken.Type != TokenType.Identifier)
+            {
+                throw new FormatException("Expected variable name.");
+            }
+
+            string name = _currentToken.Value?.ToString()
+                ?? throw new FormatException("Expected variable name.");
+            Advance();
+            Expect(TokenType.Assign);
+            Expression initializer = ParseExpression();
+            return new VariableDeclaration(name, type, initializer);
+        }
+
+        if (_currentToken.Type == TokenType.Identifier && _nextToken.Type == TokenType.Assign)
+        {
+            string name = _currentToken.Value?.ToString()
+                ?? throw new FormatException("Expected variable name.");
+            Advance();
+            Expect(TokenType.Assign);
+            Expression value = ParseExpression();
+            return new AssignmentStatement(name, value);
+        }
+
+        Expression expression = ParseExpression();
+        return new ExpressionStatement(expression);
+    }
+
+    private Statement ParseBreakStatement()
+    {
+        Expect(TokenType.Break);
+        Expect(TokenType.Semicolon);
+        return new BreakStatement();
+    }
+
+    private Statement ParseStatement()
+    {
+        if (_currentToken.Type == TokenType.LeftBrace)
+        {
+            return ParseBlockStatement();
+        }
+
+        return ParseInstruction();
+    }
+
+    private BlockStatement ParseBlockStatement()
+    {
+        Expect(TokenType.LeftBrace);
+        List<Statement> statements = ParseInstructionList();
+        Expect(TokenType.RightBrace);
+        return new BlockStatement(statements);
+    }
+
     private Statement ParseInstruction()
     {
         if (_currentToken.Type == TokenType.Return)
@@ -237,7 +454,7 @@ public class Parser
             return ParseReturnStatement();
         }
 
-        if (_currentToken.Type == TokenType.Int)
+        if (_currentToken.Type is TokenType.Int or TokenType.Bool)
         {
             return ParseVariableDeclaration();
         }
@@ -249,9 +466,34 @@ public class Parser
             return new PrintStatement(value);
         }
 
+        if (_currentToken.Type == TokenType.If)
+        {
+            return ParseIfStatement();
+        }
+
+        if (_currentToken.Type == TokenType.While)
+        {
+            return ParseWhileStatement();
+        }
+
+        if (_currentToken.Type == TokenType.For)
+        {
+            return ParseForStatement();
+        }
+
+        if (_currentToken.Type == TokenType.Break)
+        {
+            return ParseBreakStatement();
+        }
+
         if (_currentToken.Type == TokenType.Identifier && _nextToken.Type == TokenType.Assign)
         {
             return ParseAssignment();
+        }
+
+        if (_currentToken.Type == TokenType.LeftBrace)
+        {
+            return ParseBlockStatement();
         }
 
         Expression expression = ParseExpression();
@@ -331,7 +573,6 @@ public class Parser
         }
 
         bool returnsValue = _currentToken.Type == TokenType.Int;
-
         Advance();
 
         if (_currentToken.Type != TokenType.Identifier)
@@ -370,9 +611,7 @@ public class Parser
             }
 
             string name = _currentToken.Value?.ToString() ?? throw new FormatException("Expected parameter name.");
-
             parameters.Add(name);
-
             Advance();
 
             if (_currentToken.Type != TokenType.Comma)

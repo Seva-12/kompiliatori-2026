@@ -61,6 +61,15 @@ public class InterpreterTests
             { "int f() { return 7; } void main() { int f = 2; print(f); print(f()); }", "", "2\n7\n" },
             { "int f() { return g(); } int g() { return 5; } void main() { print(f()); }", "", "5\n" },
             { "int p(int a) { print(a); return a; } void main() { print(max(p(1), p(2), p(3), p(4))); }", "", "1\n2\n3\n4\n4\n" },
+            { "int fact(int n) { if (n <= 1) return 1; return n * fact(n - 1); } void main() { print(fact(5)); }", "", "120\n" },
+            { "int fib(int n) { if (n < 2) return n; return fib(n - 1) + fib(n - 2); } void main() { print(fib(10)); }", "", "55\n" },
+            { "int isEven(int n) { if (n == 0) return 1; return isOdd(n - 1); } int isOdd(int n) { if (n == 0) return 0; return isEven(n - 1); } void main() { print(isEven(6)); print(isOdd(6)); }", "", "1\n0\n" },
+            { "int sum(int n) { if (n == 0) return 0; return n + sum(n - 1); } void main() { print(sum(100)); }", "", "5050\n" },
+            { "void main() { bool b = true; if (b) print(1); else print(2); }", "", "1\n" },
+            { "void main() { bool b = false; if (b) print(1); else print(2); }", "", "2\n" },
+            { "void main() { int i = 0; while (i < 3) { print(i); i = i + 1; } }", "", "0\n1\n2\n" },
+            { "void main() { for (int i = 0; i < 3; i = i + 1) { print(i); } }", "", "0\n1\n2\n" },
+            { "void main() { int i = 0; while (true) { if (i == 2) break; print(i); i = i + 1; } }", "", "0\n1\n" },
         };
     }
 
@@ -105,8 +114,6 @@ public class InterpreterTests
             { "int f() { return 1; } int f() { return 2; } void main() {}", "" },
             { "int f(int x, int x) { return x; } void main() { f(1, 2); }", "" },
             { "int f(int x, int x) { return x; } void main() {}", "" },
-            { "void f() { f(); } void main() { f(); }", "" },
-            { "void f() { g(); } void g() { f(); } void main() { f(); }", "" },
             { "void main() { return 1; }", "" },
             { "void main() { main(); }", "" },
             { "int abs() { return 1; } void main() {}", "" },

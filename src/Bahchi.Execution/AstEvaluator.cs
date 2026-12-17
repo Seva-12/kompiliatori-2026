@@ -4,27 +4,21 @@ namespace Bahchi.Execution;
 
 public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 {
-    private readonly Stack<int> _stack = new();
-
+    private readonly Stack<Value> _stack = new();
     private readonly Dictionary<string, FunctionDeclaration> _functions = new(StringComparer.Ordinal);
-
-    private readonly HashSet<string> _activeFunctions = new(StringComparer.Ordinal);
-
-    private Dictionary<string, int> _variables = new(StringComparer.Ordinal);
-
+    private List<Dictionary<string, Value>> _scopes = [new(StringComparer.Ordinal)];
     private bool _returnRequested;
-
-    private int? _returnValue;
+    private Value? _returnValue;
+    private bool _breakRequested;
 
     public void Evaluate(ProgramNode program)
     {
         _stack.Clear();
         _functions.Clear();
-        _activeFunctions.Clear();
-        _variables.Clear();
+        _scopes = [new(StringComparer.Ordinal)];
         _returnRequested = false;
         _returnValue = null;
-
+        _breakRequested = false;
         program.Accept(this);
     }
 
@@ -43,7 +37,6 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         foreach (Statement statement in node.Body)
         {
             statement.Accept(this);
-
             if (_returnRequested)
             {
                 break;
@@ -59,7 +52,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
     public void Visit(PrintStatement node)
     {
         node.Value.Accept(this);
-        environment.WriteInt(_stack.Pop());
+        environment.WriteInt(_stack.Pop().AsInt);
     }
 
     public void Visit(ExpressionStatement node)
@@ -74,23 +67,162 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         _stack.Pop();
     }
 
-    public void Visit(IntLiteral node) => _stack.Push(node.Value);
+    public void Visit(BlockStatement node)
+    {
+        _scopes.Add(new(StringComparer.Ordinal));
+        try
+        {
+            foreach (Statement statement in node.Statements)
+            {
+                statement.Accept(this);
+                if (_returnRequested || _breakRequested)
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _scopes.RemoveAt(_scopes.Count - 1);
+        }
+    }
+
+    public void Visit(IfStatement node)
+    {
+        node.Condition.Accept(this);
+        bool condition = _stack.Pop().AsBool;
+
+        if (condition)
+        {
+            node.ThenBranch.Accept(this);
+        }
+        else
+        {
+            node.ElseBranch?.Accept(this);
+        }
+    }
+
+    public void Visit(WhileStatement node)
+    {
+        while (true)
+        {
+            node.Condition.Accept(this);
+            bool condition = _stack.Pop().AsBool;
+            if (!condition)
+            {
+                break;
+            }
+
+            _breakRequested = false;
+            node.Body.Accept(this);
+
+            if (_returnRequested || _breakRequested)
+            {
+                _breakRequested = false;
+                break;
+            }
+        }
+    }
+
+    public void Visit(ForStatement node)
+    {
+        _scopes.Add(new(StringComparer.Ordinal));
+        try
+        {
+            node.Initializer?.Accept(this);
+
+            while (true)
+            {
+                if (node.Condition != null)
+                {
+                    node.Condition.Accept(this);
+                    bool condition = _stack.Pop().AsBool;
+                    if (!condition)
+                    {
+                        break;
+                    }
+                }
+
+                _breakRequested = false;
+                node.Body.Accept(this);
+
+                if (_returnRequested || _breakRequested)
+                {
+                    _breakRequested = false;
+                    break;
+                }
+
+                node.Update?.Accept(this);
+            }
+        }
+        finally
+        {
+            _scopes.RemoveAt(_scopes.Count - 1);
+        }
+    }
+
+    public void Visit(BreakStatement node)
+    {
+        _breakRequested = true;
+    }
+
+    public void Visit(IntLiteral node) => _stack.Push(Value.FromInt(node.Value));
+
+    public void Visit(BooleanLiteral node) => _stack.Push(Value.FromBool(node.Value));
 
     public void Visit(BinaryExpression node)
     {
+        if (node.Op == BinaryOperator.And)
+        {
+            node.Left.Accept(this);
+            bool leftBool = _stack.Pop().AsBool;
+            if (!leftBool)
+            {
+                _stack.Push(Value.FromBool(false));
+                return;
+            }
+
+            node.Right.Accept(this);
+            bool rightBool = _stack.Pop().AsBool;
+            _stack.Push(Value.FromBool(rightBool));
+            return;
+        }
+
+        if (node.Op == BinaryOperator.Or)
+        {
+            node.Left.Accept(this);
+            bool leftBool = _stack.Pop().AsBool;
+            if (leftBool)
+            {
+                _stack.Push(Value.FromBool(true));
+                return;
+            }
+
+            node.Right.Accept(this);
+            bool rightBool = _stack.Pop().AsBool;
+            _stack.Push(Value.FromBool(rightBool));
+            return;
+        }
+
         node.Left.Accept(this);
         node.Right.Accept(this);
 
-        int right = _stack.Pop();
-        int left = _stack.Pop();
+        Value right = _stack.Pop();
+        Value left = _stack.Pop();
 
-        int result = node.Op switch
+        Value result = node.Op switch
         {
-            BinaryOperator.Add => checked(left + right),
-            BinaryOperator.Subtract => checked(left - right),
-            BinaryOperator.Multiply => checked(left * right),
-            BinaryOperator.Divide => checked(left / right),
-            BinaryOperator.Modulo => checked(left % right),
+            BinaryOperator.Add => Value.FromInt(checked(left.AsInt + right.AsInt)),
+            BinaryOperator.Subtract => Value.FromInt(checked(left.AsInt - right.AsInt)),
+            BinaryOperator.Multiply => Value.FromInt(checked(left.AsInt * right.AsInt)),
+            BinaryOperator.Divide => Value.FromInt(checked(left.AsInt / right.AsInt)),
+            BinaryOperator.Modulo => Value.FromInt(checked(left.AsInt % right.AsInt)),
+            BinaryOperator.Equal => Value.FromBool(left.AsInt == right.AsInt),
+            BinaryOperator.NotEqual => Value.FromBool(left.AsInt != right.AsInt),
+            BinaryOperator.Less => Value.FromBool(left.AsInt < right.AsInt),
+            BinaryOperator.LessEqual => Value.FromBool(left.AsInt <= right.AsInt),
+            BinaryOperator.Greater => Value.FromBool(left.AsInt > right.AsInt),
+            BinaryOperator.GreaterEqual => Value.FromBool(left.AsInt >= right.AsInt),
             _ => throw new InvalidOperationException(),
         };
 
@@ -100,25 +232,25 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
     public void Visit(UnaryExpression node)
     {
         node.Operand.Accept(this);
-        int operand = _stack.Pop();
+        Value operand = _stack.Pop();
 
-        int result = node.Op switch
+        Value result = node.Op switch
         {
-            UnaryOperator.Plus => operand,
-            UnaryOperator.Minus => checked(-operand),
+            UnaryOperator.Plus => Value.FromInt(operand.AsInt),
+            UnaryOperator.Minus => Value.FromInt(checked(-operand.AsInt)),
+            UnaryOperator.Not => Value.FromBool(!operand.AsBool),
             _ => throw new InvalidOperationException(),
         };
 
         _stack.Push(result);
     }
 
-    public void Visit(ReadExpression node) => _stack.Push(environment.ReadInt());
+    public void Visit(ReadExpression node) => _stack.Push(Value.FromInt(environment.ReadInt()));
 
     public void Visit(AbsExpression node)
     {
         node.Argument.Accept(this);
-
-        _stack.Push(Math.Abs(_stack.Pop()));
+        _stack.Push(Value.FromInt(Math.Abs(_stack.Pop().AsInt)));
     }
 
     public void Visit(MinMaxExpression node)
@@ -129,21 +261,21 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         }
 
         node.Arguments[0].Accept(this);
-        int result = _stack.Pop();
+        int result = _stack.Pop().AsInt;
 
         for (int i = 1; i < node.Arguments.Count; i++)
         {
             node.Arguments[i].Accept(this);
-            int value = _stack.Pop();
+            int value = _stack.Pop().AsInt;
             result = node.IsMin ? Math.Min(result, value) : Math.Max(result, value);
         }
 
-        _stack.Push(result);
+        _stack.Push(Value.FromInt(result));
     }
 
     public void Visit(VariableExpression node)
     {
-        if (!_variables.TryGetValue(node.Name, out int value))
+        if (!TryLookupVariable(node.Name, out Value value))
         {
             throw new InvalidOperationException($"Variable '{node.Name}' is not declared.");
         }
@@ -153,30 +285,38 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
     public void Visit(VariableDeclaration node)
     {
-        if (_variables.ContainsKey(node.Name))
+        if (_scopes[^1].ContainsKey(node.Name))
         {
             throw new InvalidOperationException($"Variable '{node.Name}' is already declared.");
         }
 
         node.Initializer.Accept(this);
+        Value value = _stack.Pop();
+        if (value.Type != node.Type)
+        {
+            throw new InvalidOperationException(
+                $"Cannot initialize variable '{node.Name}' of type {node.Type} with {value.Type}.");
+        }
 
-        int value = _stack.Pop();
-
-        _variables.Add(node.Name, value);
+        _scopes[^1].Add(node.Name, value);
     }
 
     public void Visit(AssignmentStatement node)
     {
-        if (!_variables.ContainsKey(node.Name))
+        if (!TryAssignVariable(node.Name, out BahchiType type))
         {
             throw new InvalidOperationException($"Variable '{node.Name}' is not declared.");
         }
 
         node.Value.Accept(this);
+        Value value = _stack.Pop();
+        if (value.Type != type)
+        {
+            throw new InvalidOperationException(
+                $"Cannot assign {value.Type} to variable '{node.Name}' of type {type}.");
+        }
 
-        int value = _stack.Pop();
-
-        _variables[node.Name] = value;
+        AssignVariable(node.Name, value);
     }
 
     public void Visit(FunctionDeclaration node)
@@ -216,12 +356,59 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
     public void Visit(FunctionCallExpression node)
     {
-        int result = InvokeFunction(node, requiresValue: true)
-            ?? throw new InvalidOperationException("Function must return a value.");
-        _stack.Push(result);
+        Value? result = InvokeFunction(node, requiresValue: true);
+        if (result == null)
+        {
+            throw new InvalidOperationException("Function must return a value.");
+        }
+
+        _stack.Push(result.Value);
     }
 
-    private int? InvokeFunction(FunctionCallExpression node, bool requiresValue)
+    private bool TryLookupVariable(string name, out Value value)
+    {
+        for (int i = _scopes.Count - 1; i >= 0; i--)
+        {
+            if (_scopes[i].TryGetValue(name, out value))
+            {
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
+    private bool TryAssignVariable(string name, out BahchiType type)
+    {
+        for (int i = _scopes.Count - 1; i >= 0; i--)
+        {
+            if (_scopes[i].TryGetValue(name, out Value value))
+            {
+                type = value.Type;
+                return true;
+            }
+        }
+
+        type = default;
+        return false;
+    }
+
+    private void AssignVariable(string name, Value value)
+    {
+        for (int i = _scopes.Count - 1; i >= 0; i--)
+        {
+            if (_scopes[i].ContainsKey(name))
+            {
+                _scopes[i][name] = value;
+                return;
+            }
+        }
+
+        throw new InvalidOperationException($"Variable '{name}' is not declared.");
+    }
+
+    private Value? InvokeFunction(FunctionCallExpression node, bool requiresValue)
     {
         if (!_functions.TryGetValue(node.Name, out FunctionDeclaration? function))
         {
@@ -238,33 +425,27 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
             throw new InvalidOperationException("Void function cannot return a value to an expression.");
         }
 
-        List<int> arguments = [];
-
+        List<Value> arguments = [];
         foreach (Expression argument in node.Arguments)
         {
             argument.Accept(this);
             arguments.Add(_stack.Pop());
         }
 
-        Dictionary<string, int> localVariables = new(StringComparer.Ordinal);
-
-        for (int i = 0; i < function.Parameters.Count; ++i)
-        {
-            localVariables.Add(function.Parameters[i], arguments[i]);
-        }
-
-        Dictionary<string, int> previousVariables = _variables;
+        List<Dictionary<string, Value>> previousScopes = _scopes;
         bool previousReturnRequested = _returnRequested;
-        int? previousReturnValue = _returnValue;
+        Value? previousReturnValue = _returnValue;
+        bool previousBreakRequested = _breakRequested;
 
-        if (!_activeFunctions.Add(node.Name))
+        _scopes = [new(StringComparer.Ordinal)];
+        for (int i = 0; i < function.Parameters.Count; i++)
         {
-            throw new InvalidOperationException("Recursive calls are not supported.");
+            _scopes[0].Add(function.Parameters[i], arguments[i]);
         }
 
-        _variables = localVariables;
         _returnRequested = false;
         _returnValue = null;
+        _breakRequested = false;
 
         try
         {
@@ -290,10 +471,10 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         }
         finally
         {
-            _variables = previousVariables;
+            _scopes = previousScopes;
             _returnRequested = previousReturnRequested;
             _returnValue = previousReturnValue;
-            _activeFunctions.Remove(node.Name);
+            _breakRequested = previousBreakRequested;
         }
     }
 }

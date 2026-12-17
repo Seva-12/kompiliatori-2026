@@ -58,6 +58,43 @@ public abstract class AbstractPass : IAstVisitor
         }
     }
 
+    public virtual void Visit(BlockStatement node)
+    {
+        foreach (Statement statement in node.Statements)
+        {
+            statement.Accept(this);
+        }
+    }
+
+    public virtual void Visit(IfStatement node)
+    {
+        node.Condition.Accept(this);
+        node.ThenBranch.Accept(this);
+
+        if (node.ElseBranch != null)
+        {
+            node.ElseBranch.Accept(this);
+        }
+    }
+
+    public virtual void Visit(WhileStatement node)
+    {
+        node.Condition.Accept(this);
+        node.Body.Accept(this);
+    }
+
+    public virtual void Visit(ForStatement node)
+    {
+        node.Initializer?.Accept(this);
+        node.Condition?.Accept(this);
+        node.Update?.Accept(this);
+        node.Body.Accept(this);
+    }
+
+    public virtual void Visit(BreakStatement node)
+    {
+    }
+
     public virtual void Visit(BinaryExpression node)
     {
         node.Left.Accept(this);
@@ -91,6 +128,10 @@ public abstract class AbstractPass : IAstVisitor
     }
 
     public virtual void Visit(IntLiteral node)
+    {
+    }
+
+    public virtual void Visit(BooleanLiteral node)
     {
     }
 

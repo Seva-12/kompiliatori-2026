@@ -1,8 +1,5 @@
 namespace Bahchi.Ast;
 
-/// <summary>
-/// Бинарные операторы выражений.
-/// </summary>
 public enum BinaryOperator
 {
     Add,
@@ -10,13 +7,19 @@ public enum BinaryOperator
     Multiply,
     Divide,
     Modulo,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    And,
+    Or,
 }
 
-/// <summary>
-/// Унарные операторы выражений.
-/// </summary>
 public enum UnaryOperator
 {
     Plus,
     Minus,
+    Not,
 }

@@ -52,6 +52,12 @@ public class Lexer
         {
             "false", TokenType.False
         },
+        {
+            "for", TokenType.For
+        },
+        {
+            "break", TokenType.Break
+        },
     };
 
     private static readonly Dictionary<char, char> SimpleEscapes = new()
