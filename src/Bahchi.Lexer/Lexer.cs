@@ -250,8 +250,8 @@ public class Lexer
     {
         if (_scanner.Peek() == '/' && _scanner.Peek(1) == '/')
         {
-            _scanner.Advance(); // Пропускаем '/'.
-            _scanner.Advance(); // Пропускаем '/'.
+            _scanner.Advance();
+            _scanner.Advance();
 
             while (!_scanner.IsEnd() && _scanner.Peek() != '\n')
             {
@@ -275,19 +275,16 @@ public class Lexer
             _scanner.Advance();
         }
 
-        // Проверяем на совпадение с ключевым словом (с учётом регистра).
         if (Keywords.TryGetValue(value, out TokenType type))
         {
             return new Token(type);
         }
 
-        // Возвращаем токен идентификатора.
         return new Token(TokenType.Identifier, value);
     }
 
     private Token ParseNumber()
     {
-        // NOTE: Сохраняем цифры в буфер, чтобы не терять данные при возврате лексемы Error.
         StringBuilder sb = new();
         for (char ch = _scanner.Peek(); char.IsAsciiDigit(ch); ch = _scanner.Peek())
         {
@@ -297,9 +294,9 @@ public class Lexer
 
         string digits = sb.ToString();
         if (digits.Length > 1 && digits[0] == '0')
-            {
-                return new Token(TokenType.Error, digits);
-            }
+        {
+            return new Token(TokenType.Error, digits);
+        }
 
         if (_scanner.Peek() == '.' && char.IsAsciiDigit(_scanner.Peek(1)))
         {
@@ -335,7 +332,6 @@ public class Lexer
         StringBuilder valueBuilder = new();
         bool hasError = false;
 
-        // Пропускаем открывающую кавычку.
         _scanner.Advance();
 
         for (char c = _scanner.Peek(); c != '"'; c = _scanner.Peek())
@@ -365,7 +361,6 @@ public class Lexer
             }
         }
 
-        // Пропускаем закрывающую кавычку.
         _scanner.Advance();
 
         if (hasError)
@@ -378,12 +373,10 @@ public class Lexer
 
     private bool DecodeEscapeSequence(StringBuilder valueBuilder)
     {
-        // Предполагаем, что первый символ — обратный слеш "\".
         _scanner.Advance();
 
         char ch1 = _scanner.Peek();
 
-        // Разбор простой escape-последовательности: "\n", "\"" и так далее.
         if (SimpleEscapes.TryGetValue(ch1, out char unescaped1))
         {
             _scanner.Advance();
