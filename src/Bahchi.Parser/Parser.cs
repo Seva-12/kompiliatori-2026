@@ -22,8 +22,9 @@ public class Parser
     {
         List<FunctionDeclaration> functions = [];
 
-        while (_currentToken.Type == TokenType.Int || (_currentToken.Type == TokenType.Void
-        && _nextToken.Value?.ToString() != "main"))
+        while (_currentToken.Type == TokenType.Int
+            || (_currentToken.Type == TokenType.Void
+                && _nextToken.Value?.ToString() != LanguageFunctions.Main))
         {
             functions.Add(ParseFunctionDeclaration());
         }
@@ -38,7 +39,7 @@ public class Parser
         Expect(TokenType.Void);
 
         if (_currentToken.Type != TokenType.Identifier
-            || _currentToken.Value?.ToString() != "main")
+            || _currentToken.Value?.ToString() != LanguageFunctions.Main)
         {
             throw new FormatException("Expected main function.");
         }
@@ -202,20 +203,19 @@ public class Parser
             return ParseReadCall();
         }
 
-        if (_currentToken.Type == TokenType.Identifier
-            && _currentToken.Value?.ToString() == "abs" && _nextToken.Type == TokenType.LeftParen)
-        {
-            return ParseAbsCall();
-        }
-
-        if (_currentToken.Type == TokenType.Identifier
-            && _currentToken.Value?.ToString() is "min" or "max" && _nextToken.Type == TokenType.LeftParen)
-        {
-            return ParseMinMaxCall();
-        }
-
         if (_currentToken.Type == TokenType.Identifier && _nextToken.Type == TokenType.LeftParen)
         {
+            string? name = _currentToken.Value?.ToString();
+            if (name == LanguageFunctions.Abs)
+            {
+                return ParseAbsCall();
+            }
+
+            if (LanguageFunctions.IsMinMax(name))
+            {
+                return ParseMinMaxCall();
+            }
+
             return ParseFunctionCall();
         }
 
@@ -554,7 +554,7 @@ public class Parser
             throw new FormatException("Expected at least one argument.");
         }
 
-        return new MinMaxExpression(arguments, functionName == "min");
+        return new MinMaxExpression(arguments, functionName == LanguageFunctions.Min);
     }
 
     private Expression ParseReadCall()

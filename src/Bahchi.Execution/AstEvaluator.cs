@@ -321,7 +321,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
     public void Visit(FunctionDeclaration node)
     {
-        if (node.Name is "main" or "abs" or "min" or "max")
+        if (LanguageFunctions.IsReservedName(node.Name))
         {
             throw new InvalidOperationException($"Function name '{node.Name}' is reserved.");
         }

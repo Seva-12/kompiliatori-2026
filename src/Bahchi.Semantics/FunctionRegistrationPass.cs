@@ -18,7 +18,7 @@ public sealed class FunctionRegistrationPass : AbstractPass
 
     public override void Visit(FunctionDeclaration node)
     {
-        if (node.Name is "main" or "abs" or "min" or "max")
+        if (LanguageFunctions.IsReservedName(node.Name))
         {
             throw new SemanticException($"Function name '{node.Name}' is reserved.");
         }
