@@ -41,28 +41,31 @@ public sealed class TypeCheckPass(
     public override void Visit(BlockStatement node)
     {
         PushScope();
-        base.Visit(node);
-        PopScope();
+
+        try
+        {
+            base.Visit(node);
+        }
+        finally
+        {
+            PopScope();
+        }
     }
 
     public override void Visit(IfStatement node)
     {
-        node.Condition.Accept(this);
+        base.Visit(node);
         RequireType(node.Condition, BahchiType.Bool);
-
-        node.ThenBranch.Accept(this);
-        node.ElseBranch?.Accept(this);
     }
 
     public override void Visit(WhileStatement node)
     {
-        node.Condition.Accept(this);
-        RequireType(node.Condition, BahchiType.Bool);
-
         _loopDepth++;
+
         try
         {
-            node.Body.Accept(this);
+            base.Visit(node);
+            RequireType(node.Condition, BahchiType.Bool);
         }
         finally
         {
@@ -73,30 +76,20 @@ public sealed class TypeCheckPass(
     public override void Visit(ForStatement node)
     {
         PushScope();
+        _loopDepth++;
+
         try
         {
-            node.Initializer?.Accept(this);
+            base.Visit(node);
 
             if (node.Condition != null)
             {
-                node.Condition.Accept(this);
                 RequireType(node.Condition, BahchiType.Bool);
-            }
-
-            node.Update?.Accept(this);
-
-            _loopDepth++;
-            try
-            {
-                node.Body.Accept(this);
-            }
-            finally
-            {
-                _loopDepth--;
             }
         }
         finally
         {
+            _loopDepth--;
             PopScope();
         }
     }

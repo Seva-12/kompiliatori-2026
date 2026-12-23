@@ -227,7 +227,7 @@ public enum TokenType
     /// </summary>
     Semicolon,
 
-        /// <summary>
+    /// <summary>
     /// Ключевое слово for.
     /// </summary>
     For,

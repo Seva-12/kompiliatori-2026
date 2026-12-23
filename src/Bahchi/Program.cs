@@ -40,10 +40,10 @@ public static class Program
             return 1;
         }
         catch (Exception exception) when (exception is IOException
-        or FormatException
-        or ArithmeticException
-        or InvalidOperationException
-        or UnauthorizedAccessException)
+            or FormatException
+            or ArithmeticException
+            or InvalidOperationException
+            or UnauthorizedAccessException)
         {
             error.WriteLine(exception.Message);
             return 1;

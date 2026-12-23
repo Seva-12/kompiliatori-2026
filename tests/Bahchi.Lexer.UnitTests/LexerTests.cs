@@ -371,14 +371,11 @@ public class LexerTests
         TokenValue strVal = new("213");
         TokenValue intVal = new(42);
         TokenValue doubleVal = new(3.5);
-        TokenValue boolVal = new(true);
 
         Assert.Equal(213, strVal.ToInt());
         Assert.Equal(42, intVal.ToInt());
         Assert.Equal(3.5, doubleVal.ToDouble());
-        Assert.True(boolVal.ToBool());
         Assert.Equal("42", intVal.ToString());
-        Assert.Equal("true", boolVal.ToString());
         Assert.Equal("213", strVal.ToString());
         Assert.Equal("3.5", doubleVal.ToString());
         Token tokenWithVal = new(TokenType.IntLiteral, 42);
@@ -386,8 +383,8 @@ public class LexerTests
         Token tokenWithoutVal = new(TokenType.Plus);
         Assert.Equal("Plus", tokenWithoutVal.ToString());
 
-        Assert.Throws<NotImplementedException>(() => boolVal.ToInt());
-        Assert.Throws<NotImplementedException>(() => intVal.ToBool());
+        Assert.Throws<NotImplementedException>(() => doubleVal.ToInt());
+        Assert.Throws<NotImplementedException>(() => intVal.ToDouble());
     }
 
     private static List<Token> Tokenize(string code)

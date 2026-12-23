@@ -24,24 +24,12 @@ public class TokenValue
         _value = value;
     }
 
-    public TokenValue(bool value)
-    {
-        _value = value;
-    }
-
-    /// <summary>
-    /// Возвращает значение токена в виде строки.
-    /// </summary>
-    /// <remarks>
-    ///  Имя метода перекрывает стандартный метод ToString(), поэтому добавлен `override`.
-    /// </remarks>
     public override string ToString()
     {
         return _value switch
         {
             string s => s,
             double d => d.ToString(CultureInfo.InvariantCulture),
-            bool b => b ? "true" : "false",
             int d => d.ToString(CultureInfo.InvariantCulture),
             _ => throw new NotImplementedException(),
         };
@@ -69,18 +57,6 @@ public class TokenValue
         {
             string s => double.Parse(s, CultureInfo.InvariantCulture),
             double d => d,
-            _ => throw new NotImplementedException(),
-        };
-    }
-
-    /// <summary>
-    /// Возвращает значение true или false.
-    /// </summary>
-    public bool ToBool()
-    {
-        return _value switch
-        {
-            bool b => b,
             _ => throw new NotImplementedException(),
         };
     }

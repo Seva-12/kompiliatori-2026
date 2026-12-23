@@ -23,8 +23,8 @@ public class Parser
         List<FunctionDeclaration> functions = [];
 
         while (_currentToken.Type is TokenType.Int or TokenType.Double or TokenType.Bool
-        || (_currentToken.Type == TokenType.Void
-        && _nextToken.Value?.ToString() != LanguageFunctions.Main))
+            || (_currentToken.Type == TokenType.Void
+                && _nextToken.Value?.ToString() != LanguageFunctions.Main))
         {
             functions.Add(ParseFunctionDeclaration());
         }
