@@ -12,6 +12,8 @@ public interface IAstVisitor
 
     void Visit(IntLiteral node);
 
+    void Visit(DoubleLiteral node);
+
     void Visit(BooleanLiteral node);
 
     void Visit(BinaryExpression node);
@@ -45,4 +47,6 @@ public interface IAstVisitor
     void Visit(ForStatement node);
 
     void Visit(BreakStatement node);
+
+    void Visit(NumericConversionExpression node);
 }

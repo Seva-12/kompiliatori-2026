@@ -317,7 +317,7 @@ public class Lexer
 
             string doubleText = sb.ToString();
 
-            if (double.TryParse(doubleText, CultureInfo.InvariantCulture, out double doubleValue))
+            if (double.TryParse(doubleText, CultureInfo.InvariantCulture, out double doubleValue) && double.IsFinite(doubleValue))
             {
                 return new Token(TokenType.DoubleLiteral, doubleValue);
             }

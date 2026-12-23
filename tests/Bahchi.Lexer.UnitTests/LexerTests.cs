@@ -2,6 +2,16 @@ namespace Bahchi.Lexer.UnitTests;
 
 public class LexerTests
 {
+    [Fact]
+    public void RejectsNonFiniteDoubleLiteral()
+    {
+        string literal = new string('9', 400) + ".0";
+
+        Assert.Equal(
+            new Token(TokenType.Error, literal),
+            Assert.Single(Tokenize(literal)));
+    }
+
     [Theory]
     [MemberData(nameof(GetTokenizeIdentifiersAndKeywordsData))]
     [MemberData(nameof(GetTokenizeLiteralsData))]

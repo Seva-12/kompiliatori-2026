@@ -28,7 +28,7 @@ public sealed class FunctionRegistrationPass : AbstractPass
             throw new SemanticException($"Function '{node.Name}' is already declared.");
         }
 
-        if (node.Parameters.Distinct(StringComparer.Ordinal).Count() != node.Parameters.Count)
+        if (node.Parameters.Select(parameter => parameter.Name).Distinct(StringComparer.Ordinal).Count() != node.Parameters.Count)
         {
             throw new SemanticException($"Function '{node.Name}' has duplicate parameter names.");
         }

@@ -19,6 +19,10 @@ public sealed class FakeEnvironment : IEnvironment
 
     public List<int> Outputs { get; } = [];
 
+    public List<double> DoubleOutputs { get; } = [];
+
+    public Queue<double> DoubleInputs { get; } = new();
+
     public int ReadInt()
     {
         if (_inputs.Count == 0)
@@ -30,4 +34,8 @@ public sealed class FakeEnvironment : IEnvironment
     }
 
     public void WriteInt(int value) => Outputs.Add(value);
+
+    public void WriteDouble(double value) => DoubleOutputs.Add(value);
+
+    public double ReadDouble() => DoubleInputs.Dequeue();
 }

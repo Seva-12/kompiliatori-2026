@@ -280,7 +280,7 @@ public class AstEvaluatorTests
 
         FunctionDeclaration function = new(
             "getFive",
-            true,
+            BahchiType.Int,
             [],
             [new ReturnStatement(new IntLiteral(5))]);
 
@@ -304,8 +304,8 @@ public class AstEvaluatorTests
 
         FunctionDeclaration function = new(
             "show",
-            false,
-            ["x"],
+            BahchiType.Void,
+            [new FunctionParameter("x", BahchiType.Int)],
             [
                 new PrintStatement(new VariableExpression("x")),
                 new ReturnStatement(null),
@@ -337,7 +337,7 @@ public class AstEvaluatorTests
 
         FunctionDeclaration function = new(
             "f",
-            returnsValue,
+            returnsValue ? BahchiType.Int : BahchiType.Void,
             [],
             [new ReturnStatement(hasReturnValue ? new IntLiteral(5) : null)]);
 
@@ -381,7 +381,7 @@ public class AstEvaluatorTests
 
         FunctionDeclaration function = new(
             "f",
-            true,
+            BahchiType.Int,
             [],
             [new ReturnStatement(new IntLiteral(5))]);
 
@@ -539,7 +539,7 @@ public class AstEvaluatorTests
 
         FunctionDeclaration boom = new(
             "boom",
-            true,
+            BahchiType.Int,
             [],
             [
                 new PrintStatement(new IntLiteral(999)),
@@ -573,7 +573,7 @@ public class AstEvaluatorTests
 
         FunctionDeclaration boom = new(
             "boom",
-            true,
+            BahchiType.Int,
             [],
             [
                 new PrintStatement(new IntLiteral(999)),
@@ -629,8 +629,8 @@ public class AstEvaluatorTests
 
         FunctionDeclaration fact = new(
             "fact",
-            true,
-            ["n"],
+            BahchiType.Int,
+            [new FunctionParameter("n", BahchiType.Int)],
             [
                 new IfStatement(
                     Binary(BinaryOperator.LessEqual, new VariableExpression("n"), 1),
@@ -666,8 +666,8 @@ public class AstEvaluatorTests
 
         FunctionDeclaration isEven = new(
             "isEven",
-            true,
-            ["n"],
+            BahchiType.Int,
+            [new FunctionParameter("n", BahchiType.Int)],
             [
                 new IfStatement(
                     Binary(BinaryOperator.Equal, new VariableExpression("n"), 0),
@@ -682,8 +682,8 @@ public class AstEvaluatorTests
 
         FunctionDeclaration isOdd = new(
             "isOdd",
-            true,
-            ["n"],
+            BahchiType.Int,
+            [new FunctionParameter("n", BahchiType.Int)],
             [
                 new IfStatement(
                     Binary(BinaryOperator.Equal, new VariableExpression("n"), 0),

@@ -38,7 +38,7 @@ public class SemanticAnalyzerTests
     [Fact]
     public void AnalyzeAssignsVoidTypeToFunctionCall()
     {
-        FunctionDeclaration function = new("f", false, [], []);
+        FunctionDeclaration function = new("f", BahchiType.Void, [], []);
         FunctionCallExpression call = new("f", []);
         ProgramNode program = new(
             new MainFunction([new ExpressionStatement(call)]),
@@ -113,7 +113,7 @@ public class SemanticAnalyzerTests
     {
         FunctionDeclaration function = new(
             "f",
-            true,
+            BahchiType.Int,
             [],
             [
                 new IfStatement(
@@ -131,7 +131,7 @@ public class SemanticAnalyzerTests
     {
         FunctionDeclaration function = new(
             "f",
-            true,
+            BahchiType.Int,
             [],
             [
                 new IfStatement(

@@ -22,12 +22,12 @@ public sealed class TypeCheckPass(
     {
         _scopes.Clear();
         _scopes.Add(new(StringComparer.Ordinal));
-        foreach (string parameter in node.Parameters)
+        foreach (FunctionParameter parameter in node.Parameters)
         {
-            _scopes[0].Add(parameter, BahchiType.Int);
+            _scopes[0].Add(parameter.Name, parameter.Type);
         }
 
-        _returnType = node.ReturnsValue ? BahchiType.Int : BahchiType.Void;
+        _returnType = node.ReturnType;
         _loopDepth = 0;
 
         base.Visit(node);
@@ -147,6 +147,11 @@ public sealed class TypeCheckPass(
         node.InferredType = BahchiType.Int;
     }
 
+    public override void Visit(DoubleLiteral node)
+    {
+        node.InferredType = BahchiType.Double;
+    }
+
     public override void Visit(BooleanLiteral node)
     {
         node.InferredType = BahchiType.Bool;
@@ -154,7 +159,7 @@ public sealed class TypeCheckPass(
 
     public override void Visit(ReadExpression node)
     {
-        node.InferredType = BahchiType.Int;
+        node.InferredType = node.Type;
     }
 
     public override void Visit(BinaryExpression node)
@@ -167,6 +172,11 @@ public sealed class TypeCheckPass(
             case BinaryOperator.Subtract:
             case BinaryOperator.Multiply:
             case BinaryOperator.Divide:
+                BahchiType numericType = RequireNumericType(node.Left);
+                RequireType(node.Right, numericType);
+                node.InferredType = numericType;
+                break;
+
             case BinaryOperator.Modulo:
                 RequireType(node.Left, BahchiType.Int);
                 RequireType(node.Right, BahchiType.Int);
@@ -179,8 +189,7 @@ public sealed class TypeCheckPass(
             case BinaryOperator.LessEqual:
             case BinaryOperator.Greater:
             case BinaryOperator.GreaterEqual:
-                RequireType(node.Left, BahchiType.Int);
-                RequireType(node.Right, BahchiType.Int);
+                RequireType(node.Right, RequireNumericType(node.Left));
                 node.InferredType = BahchiType.Bool;
                 break;
 
@@ -204,8 +213,7 @@ public sealed class TypeCheckPass(
         {
             case UnaryOperator.Plus:
             case UnaryOperator.Minus:
-                RequireType(node.Operand, BahchiType.Int);
-                node.InferredType = BahchiType.Int;
+                node.InferredType = RequireNumericType(node.Operand);
                 break;
 
             case UnaryOperator.Not:
@@ -240,7 +248,11 @@ public sealed class TypeCheckPass(
     public override void Visit(PrintStatement node)
     {
         base.Visit(node);
-        RequireType(node.Value, BahchiType.Int);
+
+        if (node.Value.InferredType is not (BahchiType.Int or BahchiType.Double))
+        {
+            throw new SemanticException("Print expects a numeric value.");
+        }
     }
 
     public override void Visit(FunctionCallExpression node)
@@ -258,12 +270,12 @@ public sealed class TypeCheckPass(
 
         base.Visit(node);
 
-        foreach (Expression argument in node.Arguments)
+        for (int i = 0; i < node.Arguments.Count; i++)
         {
-            RequireType(argument, BahchiType.Int);
+            RequireType(node.Arguments[i], function.Parameters[i].Type);
         }
 
-        node.InferredType = function.ReturnsValue ? BahchiType.Int : BahchiType.Void;
+        node.InferredType = function.ReturnType;
     }
 
     public override void Visit(ReturnStatement node)
@@ -285,6 +297,21 @@ public sealed class TypeCheckPass(
             base.Visit(node);
             RequireType(node.Value, _returnType);
         }
+    }
+
+    public override void Visit(NumericConversionExpression node)
+    {
+        base.Visit(node);
+
+        BahchiType sourceType = node.TargetType switch
+        {
+            BahchiType.Double => BahchiType.Int,
+            BahchiType.Int => BahchiType.Double,
+            _ => throw new InvalidOperationException("Invalid conversion target."),
+        };
+
+        RequireType(node.Argument, sourceType);
+        node.InferredType = node.TargetType;
     }
 
     private void PushScope() => _scopes.Add(new(StringComparer.Ordinal));
@@ -312,6 +339,16 @@ public sealed class TypeCheckPass(
             throw new SemanticException(
                 $"Expected {expectedType}, got {expression.InferredType}.");
         }
+    }
+
+    private static BahchiType RequireNumericType(Expression expression)
+    {
+        return expression.InferredType switch
+        {
+            BahchiType.Int => BahchiType.Int,
+            BahchiType.Double => BahchiType.Double,
+            _ => throw new SemanticException("Expected numeric expression."),
+        };
     }
 
     private static bool AlwaysReturns(IReadOnlyList<Statement> statements)

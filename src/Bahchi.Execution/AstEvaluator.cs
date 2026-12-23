@@ -52,7 +52,16 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
     public void Visit(PrintStatement node)
     {
         node.Value.Accept(this);
-        environment.WriteInt(_stack.Pop().AsInt);
+        Value value = _stack.Pop();
+
+        if (value.Type == BahchiType.Double)
+        {
+            environment.WriteDouble(value.AsDouble);
+        }
+        else
+        {
+            environment.WriteInt(value.AsInt);
+        }
     }
 
     public void Visit(ExpressionStatement node)
@@ -168,6 +177,8 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
     public void Visit(IntLiteral node) => _stack.Push(Value.FromInt(node.Value));
 
+    public void Visit(DoubleLiteral node) => _stack.Push(Value.FromDouble(node.Value));
+
     public void Visit(BooleanLiteral node) => _stack.Push(Value.FromBool(node.Value));
 
     public void Visit(BinaryExpression node)
@@ -210,6 +221,17 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         Value right = _stack.Pop();
         Value left = _stack.Pop();
 
+        if (left.Type != right.Type)
+        {
+            throw new InvalidOperationException("Operand types must match.");
+        }
+
+        if (left.Type == BahchiType.Double)
+        {
+            _stack.Push(EvaluateDoubleBinary(node.Op, left.AsDouble, right.AsDouble));
+            return;
+        }
+
         Value result = node.Op switch
         {
             BinaryOperator.Add => Value.FromInt(checked(left.AsInt + right.AsInt)),
@@ -236,6 +258,10 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
 
         Value result = node.Op switch
         {
+            UnaryOperator.Plus when operand.Type == BahchiType.Double
+                => Value.FromDouble(operand.AsDouble),
+            UnaryOperator.Minus when operand.Type == BahchiType.Double
+                => Value.FromDouble(-operand.AsDouble),
             UnaryOperator.Plus => Value.FromInt(operand.AsInt),
             UnaryOperator.Minus => Value.FromInt(checked(-operand.AsInt)),
             UnaryOperator.Not => Value.FromBool(!operand.AsBool),
@@ -245,12 +271,37 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         _stack.Push(result);
     }
 
-    public void Visit(ReadExpression node) => _stack.Push(Value.FromInt(environment.ReadInt()));
+    public void Visit(ReadExpression node)
+    {
+        Value value = node.Type switch
+        {
+            BahchiType.Int => Value.FromInt(environment.ReadInt()),
+            BahchiType.Double => Value.FromDouble(environment.ReadDouble()),
+            _ => throw new InvalidOperationException("Invalid read type."),
+        };
+
+        _stack.Push(value);
+    }
 
     public void Visit(AbsExpression node)
     {
         node.Argument.Accept(this);
         _stack.Push(Value.FromInt(Math.Abs(_stack.Pop().AsInt)));
+    }
+
+    public void Visit(NumericConversionExpression node)
+    {
+        node.Argument.Accept(this);
+        Value argument = _stack.Pop();
+
+        Value result = node.TargetType switch
+        {
+            BahchiType.Double => Value.FromDouble(argument.AsInt),
+            BahchiType.Int => Value.FromInt(checked((int)argument.AsDouble)),
+            _ => throw new InvalidOperationException("Invalid conversion target."),
+        };
+
+        _stack.Push(result);
     }
 
     public void Visit(MinMaxExpression node)
@@ -331,7 +382,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
             throw new InvalidOperationException($"Function '{node.Name}' is already declared.");
         }
 
-        if (node.Parameters.Distinct(StringComparer.Ordinal).Count() != node.Parameters.Count)
+        if (node.Parameters.Select(parameter => parameter.Name).Distinct(StringComparer.Ordinal).Count() != node.Parameters.Count)
         {
             throw new InvalidOperationException($"Function '{node.Name}' has duplicate parameter names.");
         }
@@ -363,6 +414,25 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         }
 
         _stack.Push(result.Value);
+    }
+
+    private static Value EvaluateDoubleBinary(BinaryOperator op, double left, double right)
+    {
+        return op switch
+        {
+            BinaryOperator.Add => Value.FromDouble(left + right),
+            BinaryOperator.Subtract => Value.FromDouble(left - right),
+            BinaryOperator.Multiply => Value.FromDouble(left * right),
+            BinaryOperator.Divide when right == 0.0 => throw new DivideByZeroException(),
+            BinaryOperator.Divide => Value.FromDouble(left / right),
+            BinaryOperator.Equal => Value.FromBool(left == right),
+            BinaryOperator.NotEqual => Value.FromBool(left != right),
+            BinaryOperator.Less => Value.FromBool(left < right),
+            BinaryOperator.LessEqual => Value.FromBool(left <= right),
+            BinaryOperator.Greater => Value.FromBool(left > right),
+            BinaryOperator.GreaterEqual => Value.FromBool(left >= right),
+            _ => throw new InvalidOperationException($"Invalid double operator {op}."),
+        };
     }
 
     private bool TryLookupVariable(string name, out Value value)
@@ -426,10 +496,18 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         }
 
         List<Value> arguments = [];
-        foreach (Expression argument in node.Arguments)
+
+        for (int i = 0; i < node.Arguments.Count; i++)
         {
-            argument.Accept(this);
-            arguments.Add(_stack.Pop());
+            node.Arguments[i].Accept(this);
+            Value value = _stack.Pop();
+
+            if (value.Type != function.Parameters[i].Type)
+            {
+                throw new InvalidOperationException("Incorrect argument type.");
+            }
+
+            arguments.Add(value);
         }
 
         List<Dictionary<string, Value>> previousScopes = _scopes;
@@ -440,7 +518,7 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
         _scopes = [new(StringComparer.Ordinal)];
         for (int i = 0; i < function.Parameters.Count; i++)
         {
-            _scopes[0].Add(function.Parameters[i], arguments[i]);
+            _scopes[0].Add(function.Parameters[i].Name, arguments[i]);
         }
 
         _returnRequested = false;
@@ -465,6 +543,11 @@ public sealed class AstEvaluator(IEnvironment environment) : IAstVisitor
             else if (!function.ReturnsValue && _returnValue != null)
             {
                 throw new InvalidOperationException("Void function cannot return a value.");
+            }
+
+            if (_returnValue is Value returnValue && returnValue.Type != function.ReturnType)
+            {
+                throw new InvalidOperationException("Incorrect return type.");
             }
 
             return _returnValue;

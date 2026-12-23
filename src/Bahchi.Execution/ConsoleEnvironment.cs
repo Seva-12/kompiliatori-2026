@@ -24,4 +24,24 @@ public sealed class ConsoleEnvironment(TextReader input, TextWriter output) : IE
     {
         output.WriteLine(value.ToString(CultureInfo.InvariantCulture));
     }
+
+    public void WriteDouble(double value)
+    {
+        output.WriteLine(value.ToString(CultureInfo.InvariantCulture));
+    }
+
+    public double ReadDouble()
+    {
+        string? line = input.ReadLine();
+
+        if (line == null
+            || line.Contains('\0')
+            || !double.TryParse(line, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            || !double.IsFinite(value))
+        {
+            throw new InvalidOperationException("Invalid floating-point input.");
+        }
+
+        return value;
+    }
 }

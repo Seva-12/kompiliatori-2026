@@ -1,18 +1,17 @@
 namespace Bahchi.Ast;
 
-/// <summary>
-/// Выражение read(): считывает целое число из стандартного ввода.
-/// </summary>
 public sealed class ReadExpression : Expression
 {
-    private ReadExpression()
+    private ReadExpression(BahchiType type)
     {
+        Type = type;
     }
 
-    /// <summary>
-    /// Единственный экземпляр (read() не имеет параметров).
-    /// </summary>
-    public static ReadExpression Instance { get; } = new();
+    public static ReadExpression Instance { get; } = new(BahchiType.Int);
+
+    public static ReadExpression DoubleInstance { get; } = new(BahchiType.Double);
+
+    public BahchiType Type { get; }
 
     public override void Accept(IAstVisitor visitor) => visitor.Visit(this);
 }

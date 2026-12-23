@@ -22,9 +22,9 @@ public class Parser
     {
         List<FunctionDeclaration> functions = [];
 
-        while (_currentToken.Type == TokenType.Int
-            || (_currentToken.Type == TokenType.Void
-                && _nextToken.Value?.ToString() != LanguageFunctions.Main))
+        while (_currentToken.Type is TokenType.Int or TokenType.Double or TokenType.Bool
+        || (_currentToken.Type == TokenType.Void
+        && _nextToken.Value?.ToString() != LanguageFunctions.Main))
         {
             functions.Add(ParseFunctionDeclaration());
         }
@@ -246,6 +246,16 @@ public class Parser
             return new BooleanLiteral(false);
         }
 
+        if (_currentToken.Type == TokenType.DoubleLiteral)
+        {
+            TokenValue doubleTokenValue = _currentToken.Value
+                ?? throw new FormatException("Expected double literal.");
+
+            double doubleValue = doubleTokenValue.ToDouble();
+            Advance();
+            return new DoubleLiteral(doubleValue);
+        }
+
         if (_currentToken.Type != TokenType.IntLiteral)
         {
             throw new FormatException("Expected integer literal.");
@@ -291,6 +301,12 @@ public class Parser
         {
             Advance();
             return BahchiType.Bool;
+        }
+
+        if (_currentToken.Type == TokenType.Double)
+        {
+            Advance();
+            return BahchiType.Double;
         }
 
         throw new FormatException("Expected type.");
@@ -380,6 +396,11 @@ public class Parser
         Statement? update = null;
         if (_currentToken.Type != TokenType.RightParen)
         {
+            if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
+            {
+                throw new FormatException("Variable declaration is not allowed in the for update clause.");
+            }
+
             update = ParseForClause();
         }
 
@@ -391,7 +412,7 @@ public class Parser
 
     private Statement ParseForClause()
     {
-        if (_currentToken.Type is TokenType.Int or TokenType.Bool)
+        if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
         {
             BahchiType type = ParseType();
 
@@ -431,9 +452,9 @@ public class Parser
 
     private Statement ParseStatement()
     {
-        if (_currentToken.Type == TokenType.LeftBrace)
+        if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
         {
-            return ParseBlockStatement();
+            throw new FormatException("Variable declaration requires a block.");
         }
 
         return ParseInstruction();
@@ -454,7 +475,7 @@ public class Parser
             return ParseReturnStatement();
         }
 
-        if (_currentToken.Type is TokenType.Int or TokenType.Bool)
+        if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
         {
             return ParseVariableDeclaration();
         }
@@ -532,12 +553,38 @@ public class Parser
 
     private Expression ParseFunctionCall()
     {
-        string functionName = _currentToken.Value?.ToString() ?? throw new FormatException("Expected function name.");
+        string functionName = _currentToken.Value?.ToString()
+            ?? throw new FormatException("Expected function name.");
         Advance();
 
         Expect(TokenType.LeftParen);
         List<Expression> arguments = ParseArgumentList();
         Expect(TokenType.RightParen);
+
+        if (functionName == LanguageFunctions.ReadDouble)
+        {
+            if (arguments.Count != 0)
+            {
+                throw new FormatException("readDouble expects no arguments.");
+            }
+
+            return ReadExpression.DoubleInstance;
+        }
+
+        if (functionName is LanguageFunctions.ToInt or LanguageFunctions.ToDouble)
+        {
+            if (arguments.Count != 1)
+            {
+                throw new FormatException($"{functionName} expects one argument.");
+            }
+
+            BahchiType targetType = functionName == LanguageFunctions.ToDouble
+                ? BahchiType.Double
+                : BahchiType.Int;
+
+            return new NumericConversionExpression(arguments[0], targetType);
+        }
+
         return new FunctionCallExpression(functionName, arguments);
     }
 
@@ -567,34 +614,40 @@ public class Parser
 
     private FunctionDeclaration ParseFunctionDeclaration()
     {
-        if (_currentToken.Type != TokenType.Int && _currentToken.Type != TokenType.Void)
-        {
-            throw new FormatException("Expected function return type.");
-        }
+        BahchiType returnType;
 
-        bool returnsValue = _currentToken.Type == TokenType.Int;
-        Advance();
+        if (_currentToken.Type == TokenType.Void)
+        {
+            returnType = BahchiType.Void;
+            Advance();
+        }
+        else
+        {
+            returnType = ParseType();
+        }
 
         if (_currentToken.Type != TokenType.Identifier)
         {
             throw new FormatException("Expected function name.");
         }
 
-        string name = _currentToken.Value?.ToString() ?? throw new FormatException("Expected function name.");
+        string name = _currentToken.Value?.ToString()
+            ?? throw new FormatException("Expected function name.");
         Advance();
 
         Expect(TokenType.LeftParen);
-        List<string> parameters = ParseParameterList();
+        List<FunctionParameter> parameters = ParseParameterList();
         Expect(TokenType.RightParen);
         Expect(TokenType.LeftBrace);
         List<Statement> body = ParseInstructionList();
         Expect(TokenType.RightBrace);
-        return new FunctionDeclaration(name, returnsValue, parameters, body);
+
+        return new FunctionDeclaration(name, returnType, parameters, body);
     }
 
-    private List<string> ParseParameterList()
+    private List<FunctionParameter> ParseParameterList()
     {
-        List<string> parameters = [];
+        List<FunctionParameter> parameters = [];
 
         if (_currentToken.Type == TokenType.RightParen)
         {
@@ -603,15 +656,17 @@ public class Parser
 
         while (true)
         {
-            Expect(TokenType.Int);
+            BahchiType type = ParseType();
 
             if (_currentToken.Type != TokenType.Identifier)
             {
                 throw new FormatException("Expected parameter name.");
             }
 
-            string name = _currentToken.Value?.ToString() ?? throw new FormatException("Expected parameter name.");
-            parameters.Add(name);
+            string name = _currentToken.Value?.ToString()
+                ?? throw new FormatException("Expected parameter name.");
+
+            parameters.Add(new FunctionParameter(name, type));
             Advance();
 
             if (_currentToken.Type != TokenType.Comma)

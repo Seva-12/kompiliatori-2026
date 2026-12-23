@@ -2,19 +2,25 @@ namespace Bahchi.Ast;
 
 public sealed class FunctionDeclaration : Declaration
 {
-    public FunctionDeclaration(string name, bool returnsValue, IReadOnlyList<string> parameters, IReadOnlyList<Statement> body)
+    public FunctionDeclaration(
+        string name,
+        BahchiType returnType,
+        IReadOnlyList<FunctionParameter> parameters,
+        IReadOnlyList<Statement> body)
     {
         Name = name;
-        ReturnsValue = returnsValue;
+        ReturnType = returnType;
         Parameters = parameters;
         Body = body;
     }
 
     public string Name { get; }
 
-    public bool ReturnsValue { get; }
+    public BahchiType ReturnType { get; }
 
-    public IReadOnlyList<string> Parameters { get; }
+    public bool ReturnsValue => ReturnType != BahchiType.Void;
+
+    public IReadOnlyList<FunctionParameter> Parameters { get; }
 
     public IReadOnlyList<Statement> Body { get; }
 

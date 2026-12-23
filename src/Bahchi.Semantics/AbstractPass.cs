@@ -127,7 +127,16 @@ public abstract class AbstractPass : IAstVisitor
         }
     }
 
+    public virtual void Visit(NumericConversionExpression node)
+    {
+        node.Argument.Accept(this);
+    }
+
     public virtual void Visit(IntLiteral node)
+    {
+    }
+
+    public virtual void Visit(DoubleLiteral node)
     {
     }
 

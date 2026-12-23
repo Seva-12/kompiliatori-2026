@@ -19,7 +19,6 @@ public class ParserTests
             "void main() {} 42",
             "",
             "void main() { 42 }",
-            "void main() { 3.14; }",
             "void main() { -; }",
             "void main() { +; }",
             "void main() { (2 + 3; }",
@@ -58,6 +57,14 @@ public class ParserTests
             "void main() { break }",
             "void main() { print(1 ==); }",
             "void main() { print(&& 2); }",
+            "void main() { for (;; int x = 5) {} }",
+            "void main() { for (;; bool x = true) {} }",
+            "void main() { if (true) int x = 1; }",
+            "void main() { if (false) {} else int x = 1; }",
+            "void main() { while (false) int x = 1; }",
+            "void main() { for (;;) int x = 1; }",
+            "void main() { if (true) double x = 1.5; }",
+            "void main() { for (;; double x = 1.5) {} }",
         };
     }
 
@@ -108,6 +115,12 @@ public class ParserTests
             "void main() { print(1 < 2 && 3 > 2); }",
             "void main() { print(!true); }",
             "void main() { if (true) { } else if (false) { } else { } }",
+            "void main() { if (true) { int x = 1; } }",
+            "void main() { while (false) { int x = 1; } }",
+            "void main() { for (;;) { int x = 1; break; } }",
+            "void main() { 3.14; }",
+            "void main() { double x = 1.5; }",
+            "void main() { print(2.5); }",
         };
     }
 
@@ -244,7 +257,12 @@ public class ParserTests
         FunctionDeclaration function = Assert.Single(program.Functions);
         Assert.Equal("add", function.Name);
         Assert.True(function.ReturnsValue);
-        Assert.Equal(["a", "b"], function.Parameters);
+        Assert.Equal(
+            [
+                new FunctionParameter("a", BahchiType.Int),
+                new FunctionParameter("b", BahchiType.Int),
+            ],
+            function.Parameters);
 
         ReturnStatement statement = Assert.IsType<ReturnStatement>(
             Assert.Single(function.Body));

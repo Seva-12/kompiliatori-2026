@@ -38,5 +38,13 @@ public readonly struct Value
 
     public static Value FromBool(bool value) => new(BahchiType.Bool, 0, value, 0);
 
-    public static Value FromDouble(double value) => new(BahchiType.Double, 0, false, value);
+    public static Value FromDouble(double value)
+    {
+        if (!double.IsFinite(value))
+        {
+            throw new OverflowException("Non-finite floating-point value.");
+        }
+
+        return new Value(BahchiType.Double, 0, false, value);
+    }
 }
