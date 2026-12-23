@@ -46,7 +46,7 @@
       "patterns": [
         {
           "name": "keyword.control.bahchi",
-          "match": "\\b(if|else|while|return)\\b"
+          "match": "\\b(if|else|while|for|break|return)\\b"
         },
         {
           "name": "keyword.other.bahchi",

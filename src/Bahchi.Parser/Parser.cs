@@ -271,6 +271,13 @@ public class Parser
 
     private Statement ParseVariableDeclaration()
     {
+        Statement declaration = ParseVariableDeclarationCore();
+        Expect(TokenType.Semicolon);
+        return declaration;
+    }
+
+    private Statement ParseVariableDeclarationCore()
+    {
         BahchiType type = ParseType();
 
         if (_currentToken.Type != TokenType.Identifier)
@@ -282,10 +289,8 @@ public class Parser
             ?? throw new FormatException("Expected variable name.");
 
         Advance();
-
         Expect(TokenType.Assign);
         Expression initializer = ParseExpression();
-        Expect(TokenType.Semicolon);
         return new VariableDeclaration(name, type, initializer);
     }
 
@@ -314,6 +319,13 @@ public class Parser
 
     private Statement ParseAssignment()
     {
+        Statement assignment = ParseAssignmentCore();
+        Expect(TokenType.Semicolon);
+        return assignment;
+    }
+
+    private Statement ParseAssignmentCore()
+    {
         if (_currentToken.Type != TokenType.Identifier)
         {
             throw new FormatException("Expected variable name.");
@@ -326,7 +338,6 @@ public class Parser
 
         Expect(TokenType.Assign);
         Expression value = ParseExpression();
-        Expect(TokenType.Semicolon);
         return new AssignmentStatement(name, value);
     }
 
@@ -414,29 +425,12 @@ public class Parser
     {
         if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
         {
-            BahchiType type = ParseType();
-
-            if (_currentToken.Type != TokenType.Identifier)
-            {
-                throw new FormatException("Expected variable name.");
-            }
-
-            string name = _currentToken.Value?.ToString()
-                ?? throw new FormatException("Expected variable name.");
-            Advance();
-            Expect(TokenType.Assign);
-            Expression initializer = ParseExpression();
-            return new VariableDeclaration(name, type, initializer);
+            return ParseVariableDeclarationCore();
         }
 
         if (_currentToken.Type == TokenType.Identifier && _nextToken.Type == TokenType.Assign)
         {
-            string name = _currentToken.Value?.ToString()
-                ?? throw new FormatException("Expected variable name.");
-            Advance();
-            Expect(TokenType.Assign);
-            Expression value = ParseExpression();
-            return new AssignmentStatement(name, value);
+            return ParseAssignmentCore();
         }
 
         Expression expression = ParseExpression();

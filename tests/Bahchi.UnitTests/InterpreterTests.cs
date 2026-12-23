@@ -106,6 +106,11 @@ public class InterpreterTests
             { "void main() { int n = read(); bool prime = n > 1; for (int d = 2; prime && d <= n / d; d = d + 1) { if (n % d == 0) prime = false; } if (prime) print(1); else print(0); }", "17", "1\n" },
             { "void main() { int n = read(); bool prime = n > 1; for (int d = 2; prime && d <= n / d; d = d + 1) { if (n % d == 0) prime = false; } if (prime) print(1); else print(0); }", "18", "0\n" },
             { "double average(double a, double b) { return (a + b) / 2.0; } void main() { double result = average(readDouble(), readDouble()); print(result); print(toInt(result)); }", "2.5\n4.0", "3.25\n3\n" },
+            { "void main() { if (false || true) print(1); }", "", "1\n" },
+            { "void main() { if (false || false) print(1); else print(2); }", "", "2\n" },
+            { "void main() { if (5 >= 5) print(1); }", "", "1\n" },
+            { "int f() { { return 7; } } void main() { print(f()); }", "", "7\n" },
+            { "void main() { for (read(); false; read()) print(99); print(read()); }", "5\n7", "7\n" },
         };
     }
 
@@ -217,6 +222,10 @@ public class InterpreterTests
             "bool f(bool x, int x) { return true; } void main() {}",
             "int f(double x) { int x = 1; return x; } void main() {}",
             "double f() { if (true) return 1.0; } void main() {}",
+            "void main() { print(1); print(true + 1); }",
+            "void main() { print(1); print(true); }",
+            "void main() { print(1); bool x = -true; }",
+            "void main() { print(1); bool x = !5; }",
         };
     }
 
