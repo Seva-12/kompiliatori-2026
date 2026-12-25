@@ -4,6 +4,24 @@ namespace Bahchi.Execution.UnitTests;
 
 public class AstEvaluatorTests
 {
+    public static TheoryData<BinaryOperator, bool, int> LogicalOperatorSkipsRightOperandCases()
+    {
+        return new TheoryData<BinaryOperator, bool, int>
+        {
+            { BinaryOperator.And, false, 1 },
+            { BinaryOperator.Or, true, 0 },
+        };
+    }
+
+    public static TheoryData<bool, int> IfStatementSelectsExpectedBranchCases()
+    {
+        return new TheoryData<bool, int>
+        {
+            { true, 1 },
+            { false, 2 },
+        };
+    }
+
     public static TheoryData<Expression, int> ExpressionCases()
     {
         return new TheoryData<Expression, int>
@@ -61,7 +79,7 @@ public class AstEvaluatorTests
 
     [Theory]
     [MemberData(nameof(ExpressionCases))]
-    public void EvaluateExpression_ProducesExpectedValue(Expression expression, int expected)
+    public void EvaluateExpressionProducesExpectedValue(Expression expression, int expected)
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -75,7 +93,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void ExpressionStatement_EvaluatesButDoesNotPrint()
+    public void ExpressionStatementEvaluatesButDoesNotPrint()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -89,7 +107,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void Statements_AreExecutedInOrder()
+    public void StatementsAreExecutedInOrder()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -108,7 +126,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void ReadExpression_PullsValueFromEnvironment()
+    public void ReadExpressionPullsValueFromEnvironment()
     {
         FakeEnvironment env = new(21);
         AstEvaluator evaluator = new(env);
@@ -125,7 +143,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void BinaryExpression_EvaluatesLeftToRight()
+    public void BinaryExpressionEvaluatesLeftToRight()
     {
         // read() - read() при вводе "10\n3" должно дать 7,
         // а не -7 — это проверяет порядок вычисления.
@@ -145,7 +163,7 @@ public class AstEvaluatorTests
 
     [Theory]
     [MemberData(nameof(ErrorCases))]
-    public void EvaluateExpression_ThrowsOnError(Expression expression, Type expectedType)
+    public void EvaluateExpressionThrowsOnError(Expression expression, Type expectedType)
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -417,40 +435,25 @@ public class AstEvaluatorTests
         Assert.Equal([1, 2], env.Outputs);
     }
 
-    [Fact]
-    public void IfStatement_TakesThenBranchWhenConditionTrue()
+    [Theory]
+    [MemberData(nameof(IfStatementSelectsExpectedBranchCases))]
+    public void IfStatementSelectsExpectedBranch(bool condition, int expected)
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
 
         ProgramNode program = ProgramWithStatement(new IfStatement(
-            new BooleanLiteral(true),
+            new BooleanLiteral(condition),
             new PrintStatement(new IntLiteral(1)),
             new PrintStatement(new IntLiteral(2))));
 
         evaluator.Evaluate(program);
 
-        Assert.Equal([1], env.Outputs);
+        Assert.Equal([expected], env.Outputs);
     }
 
     [Fact]
-    public void IfStatement_TakesElseBranchWhenConditionFalse()
-    {
-        FakeEnvironment env = new();
-        AstEvaluator evaluator = new(env);
-
-        ProgramNode program = ProgramWithStatement(new IfStatement(
-            new BooleanLiteral(false),
-            new PrintStatement(new IntLiteral(1)),
-            new PrintStatement(new IntLiteral(2))));
-
-        evaluator.Evaluate(program);
-
-        Assert.Equal([2], env.Outputs);
-    }
-
-    [Fact]
-    public void WhileStatement_ExecutesBodyUntilConditionFalse()
+    public void WhileStatementExecutesBodyUntilConditionFalse()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -479,7 +482,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void WhileStatement_BreakExitsLoop()
+    public void WhileStatementBreakExitsLoop()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -509,7 +512,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void ForStatement_ExecutesInCorrectOrder()
+    public void ForStatementExecutesInCorrectOrder()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -531,8 +534,9 @@ public class AstEvaluatorTests
         Assert.Equal([0, 1, 2], env.Outputs);
     }
 
-    [Fact]
-    public void AndShortCircuits_WhenLeftIsFalse()
+    [Theory]
+    [MemberData(nameof(LogicalOperatorSkipsRightOperandCases))]
+    public void LogicalOperatorSkipsRightOperand(BinaryOperator op, bool left, int result)
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -543,15 +547,15 @@ public class AstEvaluatorTests
             [],
             [
                 new PrintStatement(new IntLiteral(999)),
-                new ReturnStatement(new IntLiteral(1)),
+                new ReturnStatement(new IntLiteral(result)),
             ]);
 
         ProgramNode program = new(
             new MainFunction(
             [
                 new ExpressionStatement(new BinaryExpression(
-                    new BooleanLiteral(false),
-                    BinaryOperator.And,
+                    new BooleanLiteral(left),
+                    op,
                     new BinaryExpression(
                         new FunctionCallExpression("boom", []),
                         BinaryOperator.Equal,
@@ -566,41 +570,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void OrShortCircuits_WhenLeftIsTrue()
-    {
-        FakeEnvironment env = new();
-        AstEvaluator evaluator = new(env);
-
-        FunctionDeclaration boom = new(
-            "boom",
-            BahchiType.Int,
-            [],
-            [
-                new PrintStatement(new IntLiteral(999)),
-                new ReturnStatement(new IntLiteral(0)),
-            ]);
-
-        ProgramNode program = new(
-            new MainFunction(
-            [
-                new ExpressionStatement(new BinaryExpression(
-                    new BooleanLiteral(true),
-                    BinaryOperator.Or,
-                    new BinaryExpression(
-                        new FunctionCallExpression("boom", []),
-                        BinaryOperator.Equal,
-                        new IntLiteral(1)))),
-                new PrintStatement(new IntLiteral(1)),
-            ]),
-            [boom]);
-
-        evaluator.Evaluate(program);
-
-        Assert.Equal([1], env.Outputs);
-    }
-
-    [Fact]
-    public void NestedBlock_AllowsShadowing()
+    public void NestedBlockAllowsShadowing()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -622,7 +592,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void DirectRecursion_ComputesFactorial()
+    public void DirectRecursionComputesFactorial()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);
@@ -659,7 +629,7 @@ public class AstEvaluatorTests
     }
 
     [Fact]
-    public void MutualRecursion_EvenAndOdd()
+    public void MutualRecursionEvenAndOdd()
     {
         FakeEnvironment env = new();
         AstEvaluator evaluator = new(env);

@@ -6,21 +6,16 @@ Bahchi - это процедурный, статически типизиров�
 ### Расширение Bahchi
 1. Поддерживает базовый ввод/вывод(print/read)
 ### Система типов
-Поддерживает следующие типы данных:
-- int (32-битное целое)
-- double (64-битное число с плавающей запятой)
-- bool (булево значение)
-- void — специальный тип для пометки функций, не возвращающих значение
-- string - строки
-- array - массивы 
-- struct - структуры
+- int — знаковое 32-битное целое число.
+- double — вещественное число формата IEEE 754 binary64.
+- bool — логическое значение.
+- void — тип результата функции, не возвращающей значения.
 
-В четвёртой итерации поддерживаются типы int, double, bool и void,
-переменные, выражения, пользовательские функции, ветвления if/else,
-циклы while и for, оператор break, прямая и взаимная рекурсия,
+Bahchi поддерживает переменные, выражения, пользовательские функции, ветвления if/else,
+циклы while и for, оператор break, прямую и взаимную рекурсию,
 вложенные области видимости и явные преобразования числовых типов.
 
-Типы string, array и struct будут реализованы в следующих итерациях.
+Слова string, array и struct зарезервированы для дальнейшего расширения языка.
 
 ## Лексика
 Идентификатор — это последовательность букв английского алфавита, цифр и символов подчёркивания "_", которая начинается с буквы английского алфавита (a–z, A–Z) или символа подчёркивания _.
@@ -50,9 +45,12 @@ Bahchi - это процедурный, статически типизиров�
 Допускаются только программы, которые сводятся к нетерминалу program.
 ### EBNF-грамматика
 ```ebnf
-program = { function_declaration }, main_function ;
+program = type, identifier, function_body, program
+        | "void", ( main_function | other_name, function_body, program ) ;
 
-main_function = "void", "main", "(", ")", "{", instruction_list, "}" ;
+other_name = identifier - "main" ;
+
+main_function = "main", "(", ")", "{", instruction_list, "}" ;
 
 instruction_list = { instruction } ;
 
@@ -64,13 +62,12 @@ statement = block
           | while_statement
           | for_statement
           | break_statement
-          | expression_statement
-          | assignment
+          | simple_statement
           | return_instruction ;
 
 block = "{", instruction_list, "}" ;
 
-expression_statement = expression, ";" ;
+simple_statement = simple_core, ";" ;
 
 print_instruction = "print", "(", expression, ")", ";" ;
 
@@ -80,49 +77,47 @@ while_statement = "while", "(", expression, ")", statement ;
 
 for_statement = "for", "(", [ for_init ], ";", [ expression ], ";", [ for_update ], ")", statement ;
 
-for_init = for_variable_declaration | assignment_core | expression ;
+for_init = variable_declaration_core | simple_core ;
 
-for_update = assignment_core | expression ;
+for_update = simple_core ;
 
-for_variable_declaration = type, identifier, "=", expression ;
+variable_declaration_core = type, identifier, "=", expression ;
 
 break_statement = "break", ";" ;
 
-variable_declaration = for_variable_declaration, ";" ;
+variable_declaration = variable_declaration_core, ";" ;
 
 type = "int" | "double" | "bool" ;
 
-return_type = type | "void" ;
-
-assignment = assignment_core, ";" ;
-
-assignment_core = identifier, "=", expression ;
+simple_core = identifier, ( "=", expression | [ call_arguments ], expression_tail )
+            | non_identifier_start, expression_tail ;
 
 return_instruction = "return", [ expression ], ";" ;
 
-expression = logical_or ;
+expression = unary_expression, expression_tail ;
 
-logical_or = logical_and, { "||", logical_and } ;
+expression_tail = term_tail, additive_tail, comparison_tail, equality_tail, and_tail, or_tail ;
 
-logical_and = equality, { "&&", equality } ;
+or_tail = { "||", logical_and } ;
+logical_and = equality, and_tail ;
+and_tail = { "&&", equality } ;
+equality = comparison, equality_tail ;
+equality_tail = { ("==" | "!="), comparison } ;
+comparison = additive, comparison_tail ;
+comparison_tail = { ("<" | "<=" | ">" | ">="), additive } ;
+additive = term, additive_tail ;
+additive_tail = { ("+" | "-"), term } ;
+term = unary_expression, term_tail ;
+term_tail = { ("*" | "/" | "%"), unary_expression } ;
 
-equality = comparison, { ("==" | "!="), comparison } ;
+unary_expression = identifier, [ call_arguments ] | non_identifier_start ;
 
-comparison = additive, { ("<" | "<=" | ">" | ">="), additive } ;
-
-additive = term, { ("+" | "-"), term } ;
-
-term = unary_expression, { ("*" | "/" | "%"), unary_expression } ;
-
-unary_expression = ("+" | "-" | "!"), unary_expression
-                 | primary_expression ;
-
-primary_expression = integer_literal
-                   | double_literal
-                   | boolean_literal
-                   | "(", expression, ")"
-                   | read_call
-                   | identifier, [ call_arguments ] ;
+non_identifier_start = ("+" | "-" | "!"), unary_expression
+                     | integer_literal
+                     | double_literal
+                     | boolean_literal
+                     | "(", expression, ")"
+                     | read_call ;
 
 boolean_literal = "true" | "false" ;
 
@@ -132,7 +127,7 @@ call_arguments = "(", [ argument_list ], ")" ;
 
 argument_list = expression, { ",", expression } ;
 
-function_declaration = return_type, identifier, "(", [ parameter_list ], ")", "{", instruction_list, "}" ;
+function_body = "(", [ parameter_list ], ")", "{", instruction_list, "}" ;
 
 parameter = type, identifier ;
 
@@ -161,11 +156,10 @@ parameter_list = parameter, { ",", parameter } ;
 - `print(double): void` — выводит вещественное число с переводом строки.
 ### Семантика и обработка ошибок
 - Целочисленное деление округляется в сторону нуля.
-- Деление и вычисление остатка от деления на ноль являются ошибками.
+- Деление и вычисление остатка от деления на ноль являются ошибками выполнения.
 - Арифметическое переполнение является ошибкой выполнения.
 - Деление и вычисление остатка от деления минимального значения типа int (-2147483648) на -1 являются ошибками выполнения.
 - Некорректный ввод числа является ошибкой выполнения.
-- Неправильное количество аргументов встроенной функции является синтаксической ошибкой.
 - Несоответствие количества аргументов и параметров пользовательской функции является семантической ошибкой.
 - Результат самостоятельного выражения не выводится.
 - После объявления функции main не допускаются дополнительные лексемы.
@@ -189,7 +183,7 @@ parameter_list = parameter, { ",", parameter } ;
 - Некорректный ввод, конец потока, бесконечность, NaN и нулевой символ являются ошибками выполнения.
 ### Переменные
 - Переменная имеет имя, тип int, double или bool и значение.
-- При объявлении переменная обязательно инициализируется.
+- При объявлении переменная обязательно инициализируется. Тип выражения при инициализации и присваивании должен совпадать с типом переменной.
 - При присваивании значений int, double и bool происходит копирование значения.
 - Имена переменных чувствительны к регистру.
 - Переменная становится доступной после завершения её инициализации.
@@ -214,19 +208,17 @@ parameter_list = parameter, { ",", parameter } ;
 - Вызов необъявленной функции является семантической ошибкой.
 - Функция с типом void может завершиться без инструкции return или с помощью return без выражения.
 - Функция main является точкой входа программы, не может вызываться явно и не возвращает значение.
-- Прямая и косвенная рекурсия поддерживается. Каждый вызов имеет собственные параметры и локальные переменные; рекурсивные вызовы не разделяют области видимости.
+- Поддерживаются прямая и косвенная рекурсия.
 - Уникальность имён функций и уникальность имён параметров внутри каждой функции проверяются на этапе семантического анализа.
 - Соответствие возвращаемого значения типу функции проверяется на этапе семантического анализа.
 - Семантической проверке подвергаются все инструкции и объявления функций независимо от того, будут ли они выполнены при интерпретации программы.
 - Функция может вызывать другую пользовательскую функцию независимо от порядка их объявления.
-- Тип каждого аргумента должен совпадать с типом соответствующего параметра функции.
 - Несовпадение типов аргумента и параметра является семантической ошибкой.
 - При вызове встроенной функции неправильное количество аргументов является синтаксической ошибкой, а несовпадение типов аргументов — семантической.
 ### Ветвления и циклы
 - Условие if, while и for должно иметь тип bool.
-- Ветвь else необязательна и связывается с ближайшим if.
+- Ветвь else связывается с ближайшим if без соответствующего else.
 - Тело if, else, while и for может быть блоком или самостоятельной инструкцией, кроме объявления переменной.
-- Объявление переменной в третьей части заголовка for запрещено.
 - Отсутствующее условие for эквивалентно true.
 - break допустим только внутри тела while или for; вне цикла — семантическая ошибка.
 - for-заголовок образует область видимости: переменная, объявленная в init, видна в condition, update и теле, но не после цикла.
@@ -237,7 +229,6 @@ parameter_list = parameter, { ",", parameter } ;
 - Унарный оператор ! применим к bool и возвращает bool.
 - Логические операторы && и || вычисляются с коротким замыканием: правый операнд не вычисляется, если результат определяется левым.
 - Преобразования между булевым и числовыми типами запрещены.
-- Тип выражения при инициализации и присваивании должен совпадать с типом переменной.
 - Несовместимость типов является семантической ошибкой.
 ### Области видимости
 - Блок { ... } образует новую область видимости.
@@ -247,13 +238,10 @@ parameter_list = parameter, { ",", parameter } ;
 - Функция с возвращаемым типом, отличным от void, обязана возвращать значение объявленного типа на всех путях выполнения.
 - Анализ «всех путей» учитывает: return, блок (если хотя бы одна инструкция в нём всегда возвращает), if с else (если обе ветви всегда возвращают). while и for не гарантируют возврат.
 ### Числовые типы и преобразования
-- Тип int представляет знаковое 32-битное целое число.
-- Тип double представляет вещественное число формата IEEE 754 binary64.
 - Операторы +, -, *, / применимы к двум операндам одного числового типа и возвращают результат того же типа.
 - Унарные + и - применимы к int и double.
 - Оператор % применим только к двум операндам типа int. Он предназначен для вычисления целочисленного остатка.
 - Деление двух double выполняется как вещественное деление.
-- Деление на ноль запрещено для обоих числовых типов.
 - Бесконечность и NaN не являются допустимыми значениями double.
 - Арифметическая операция, приводящая к бесконечности или NaN, является ошибкой выполнения.
 - Неявные преобразования между int и double запрещены.

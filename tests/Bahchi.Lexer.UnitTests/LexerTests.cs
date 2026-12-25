@@ -18,7 +18,7 @@ public class LexerTests
     [MemberData(nameof(GetSkipWhitespacesAndCommentsData))]
     [MemberData(nameof(GetTokenizePunctuationData))]
     [MemberData(nameof(GetTokenizeErrorsData))]
-    public void Can_tokenize_lexemes(string code, List<Token> expected)
+    public void TokenizesLexemes(string code, List<Token> expected)
     {
         List<Token> actual = Tokenize(code);
         Assert.Equal(expected, actual);
@@ -366,7 +366,7 @@ public class LexerTests
     }
 
     [Fact]
-    public void TokenAndTokenValue_Methods_ReturnExpectedResults()
+    public void TokenAndTokenValueMethodsReturnExpectedResults()
     {
         TokenValue strVal = new("213");
         TokenValue intVal = new(42);
@@ -374,7 +374,7 @@ public class LexerTests
 
         Assert.Equal(213, strVal.ToInt());
         Assert.Equal(42, intVal.ToInt());
-        Assert.Equal(3.5, doubleVal.ToDouble());
+        Assert.Equal(3.5, doubleVal.ToDouble(), 1e-10);
         Assert.Equal("42", intVal.ToString());
         Assert.Equal("213", strVal.ToString());
         Assert.Equal("3.5", doubleVal.ToString());

@@ -4,6 +4,15 @@ namespace Bahchi.Semantics.UnitTests;
 
 public class SemanticAnalyzerTests
 {
+    public static TheoryData<Statement> InvalidConditions()
+    {
+        return new TheoryData<Statement>
+        {
+            new IfStatement(new IntLiteral(1), new BlockStatement([]), null),
+            new WhileStatement(new IntLiteral(1), new BlockStatement([])),
+        };
+    }
+
     [Fact]
     public void AnalyzeAssignsTypesToBinaryExpression()
     {
@@ -59,27 +68,11 @@ public class SemanticAnalyzerTests
             () => SemanticAnalyzer.Analyze(program));
     }
 
-    [Fact]
-    public void AnalyzeRejectsIfWithIntCondition()
+    [Theory]
+    [MemberData(nameof(InvalidConditions))]
+    public void AnalyzeRejectsIntegerCondition(Statement statement)
     {
-        ProgramNode program = new(new MainFunction(
-        [
-            new IfStatement(
-                new IntLiteral(1),
-                new ExpressionStatement(new IntLiteral(2)),
-                null),
-        ]));
-
-        Assert.Throws<SemanticException>(() => SemanticAnalyzer.Analyze(program));
-    }
-
-    [Fact]
-    public void AnalyzeRejectsWhileWithIntCondition()
-    {
-        ProgramNode program = new(new MainFunction(
-        [
-            new WhileStatement(new IntLiteral(1), new BlockStatement([])),
-        ]));
+        ProgramNode program = new(new MainFunction([statement]));
 
         Assert.Throws<SemanticException>(() => SemanticAnalyzer.Analyze(program));
     }

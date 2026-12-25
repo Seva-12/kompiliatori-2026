@@ -115,6 +115,12 @@ public class InterpreterTests
             { "void main() { print(toInt(-2147483648.9)); }", "", "-2147483648\n" },
             { "void main() { if (true || read() > 0) print(read()); }", "42", "42\n" },
             { "void f() { print(1); } void main() { for (f(); false; f()) {} }", "", "1\n" },
+            { "void main() { double x = -2.5; print(x); }", "", "-2.5\n" },
+            { "void f() { print(42); } void main() { (f()); }", "", "42\n" },
+            { "void f() { print(42); } void main() { ((f())); }", "", "42\n" },
+            { "void main() { while (true) { { int x = 1; break; } } int x = 2; print(x); }", "", "2\n" },
+            { "void main() { for (;;) { { int x = 1; break; } } int x = 2; print(x); }", "", "2\n" },
+            { "void main() { int x = 5; while (true) { { int x = 10; break; } } print(x); }", "", "5\n" },
         };
     }
 
@@ -179,6 +185,9 @@ public class InterpreterTests
             { "void main() { print(readDouble()); }", "1.5\0" },
             { "void main() { print(toInt(-2147483649.0)); }", "" },
             { "void main() { print(1.0 / -0.0); }", "" },
+            { "void main() { if (true) int x = 1; }", "" },
+            { "void main() { while (false) int x = 1; }", "" },
+            { "void main() { for (int i = 0; i < 3; i = i + 1) int x = 1; }", "" },
         };
     }
 
@@ -237,6 +246,10 @@ public class InterpreterTests
             "void main() { bool x = true; x = 1; }",
             "void main() { double x = 1.0; x = 2; }",
             "void main() { print(true); }",
+            "void main() { print(1); main(); }",
+            "void main() { print(1); bool x = true; print(x); }",
+            "int f() { while (true) { return 1; } } void main() {}",
+            "int f() { for (;;) { return 1; } } void main() {}",
         };
     }
 

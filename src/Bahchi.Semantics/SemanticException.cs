@@ -1,18 +1,12 @@
 namespace Bahchi.Semantics;
 
+// Семантические ошибки создаются только с сообщением о нарушенном правиле.
+#pragma warning disable RCS1194
 public sealed class SemanticException : InvalidOperationException
 {
-    public SemanticException()
-    {
-    }
-
     public SemanticException(string message)
         : base(message)
     {
     }
-
-    public SemanticException(string message, Exception innerException)
-        : base(message, innerException)
-    {
-    }
 }
+#pragma warning restore RCS1194

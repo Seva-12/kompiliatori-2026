@@ -22,7 +22,7 @@ public class Parser
     {
         List<FunctionDeclaration> functions = [];
 
-        while (_currentToken.Type is TokenType.Int or TokenType.Double or TokenType.Bool
+        while (GetValueType(_currentToken.Type) != null
             || (_currentToken.Type == TokenType.Void
                 && _nextToken.Value?.ToString() != LanguageFunctions.Main))
         {
@@ -294,27 +294,23 @@ public class Parser
         return new VariableDeclaration(name, type, initializer);
     }
 
+    private static BahchiType? GetValueType(TokenType type)
+    {
+        return type switch
+        {
+            TokenType.Int => BahchiType.Int,
+            TokenType.Bool => BahchiType.Bool,
+            TokenType.Double => BahchiType.Double,
+            _ => null,
+        };
+    }
+
     private BahchiType ParseType()
     {
-        if (_currentToken.Type == TokenType.Int)
-        {
-            Advance();
-            return BahchiType.Int;
-        }
-
-        if (_currentToken.Type == TokenType.Bool)
-        {
-            Advance();
-            return BahchiType.Bool;
-        }
-
-        if (_currentToken.Type == TokenType.Double)
-        {
-            Advance();
-            return BahchiType.Double;
-        }
-
-        throw new FormatException("Expected type.");
+        BahchiType type = GetValueType(_currentToken.Type)
+            ?? throw new FormatException("Expected type.");
+        Advance();
+        return type;
     }
 
     private Statement ParseAssignment()
@@ -407,7 +403,7 @@ public class Parser
         Statement? update = null;
         if (_currentToken.Type != TokenType.RightParen)
         {
-            if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
+            if (GetValueType(_currentToken.Type) != null)
             {
                 throw new FormatException("Variable declaration is not allowed in the for update clause.");
             }
@@ -423,7 +419,7 @@ public class Parser
 
     private Statement ParseForClause()
     {
-        if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
+        if (GetValueType(_currentToken.Type) != null)
         {
             return ParseVariableDeclarationCore();
         }
@@ -446,7 +442,7 @@ public class Parser
 
     private Statement ParseStatement()
     {
-        if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
+        if (GetValueType(_currentToken.Type) != null)
         {
             throw new FormatException("Variable declaration requires a block.");
         }
@@ -469,7 +465,7 @@ public class Parser
             return ParseReturnStatement();
         }
 
-        if (_currentToken.Type is TokenType.Int or TokenType.Bool or TokenType.Double)
+        if (GetValueType(_currentToken.Type) != null)
         {
             return ParseVariableDeclaration();
         }
