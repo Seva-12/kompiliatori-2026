@@ -250,6 +250,16 @@ public class InterpreterTests
             "void main() { print(1); bool x = true; print(x); }",
             "int f() { while (true) { return 1; } } void main() {}",
             "int f() { for (;;) { return 1; } } void main() {}",
+            "void main() { print(1); bool x = true && 1; }",
+            "void main() { print(1); bool x = 1 && true; }",
+            "void main() { print(1); bool x = false || 1; }",
+            "void main() { print(1); bool x = 1 || false; }",
+            "void main() { print(1); bool x = true == false; }",
+            "void main() { print(1); bool x = true < false; }",
+            "void main() { print(1); abs(true); }",
+            "void main() { print(1); abs(1.5); }",
+            "void main() { print(1); min(1, true); }",
+            "void main() { print(1); max(1, 2.5); }",
         };
     }
 
